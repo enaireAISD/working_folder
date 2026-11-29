@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sqlite3
 import sys
+import time
 import xml.etree.ElementTree as ET
+from datetime import datetime
 from pathlib import Path
 
 from shapely import make_valid
@@ -271,26 +274,659 @@ def feature_field_mapping(
     return mapping
 
 
-def merge_field_mapping(
-    report: dict[str, dict[str, str | None]],
-    mapping: dict[str, str | None],
-) -> None:
-    for source, destination in mapping.items():
-        if source not in report or report[source] is None:
-            report[source] = destination
+class MigrationReport:
+    """Collects import statistics, attribute lineage and per-feature details."""
+
+    def __init__(self, xml: Path, output: Path) -> None:
+        self.xml = xml
+        self.output = output
+        self.generated = datetime.now().astimezone().isoformat(timespec="seconds")
+        self.imported: dict[str, int] = {}
+        self.aixm_counts: dict[str, int] = {}
+        self.pairs: dict[tuple[str, str], int] = {}
+        self.skipped: dict[str, int] = {}
+        # (AIXM type, AGFS table, AIXM path, AGFS column) -> occurrence/value stats.
+        self.mappings: dict[
+            tuple[str, str, str, str | None], dict[str, object]
+        ] = {}
+        self.features: list[dict[str, object]] = []
+        self.columns: dict[str, list[str]] = {}
+        self.reverse_row_counts: dict[str, int] = {}
+        self.reverse_empty_attributes: dict[str, list[str]] = {}
+        self.geo_border_refs: dict[str, int] = {}
+        self.warnings: list[str] = []
+
+    def set_context(
+        self,
+        available: set[str],
+        geometries: dict[str, tuple[str, str, int]],
+        geometry_index: AixmGeometryIndex,
+        reverse_row_counts: dict[str, int],
+        reverse_empty_attributes: dict[str, list[str]],
+        columns: dict[str, set[str]],
+    ) -> None:
+        self.columns = {
+            table: sorted(names - {"fid", "geom", geometries.get(table, ("geom",))[0]})
+            for table, names in columns.items()
+        }
+        self.reverse_row_counts = reverse_row_counts
+        self.reverse_empty_attributes = reverse_empty_attributes
+        self.geo_border_refs = dict(geometry_index.geo_border_refs)
+        self.warnings = sorted(
+            set([*geometry_index.dataset.warnings, *geometry_index.warnings])
+        )
+        # Keep the tables that exist in the template visible in the dashboard.
+        for table in sorted(available):
+            self.imported.setdefault(table, 0)
+
+    def record_skip(self, feature_type: str, count: int = 1) -> None:
+        self.skipped[feature_type] = self.skipped.get(feature_type, 0) + count
+
+    def record_feature(
+        self,
+        aixm_type: str,
+        table: str,
+        feature_id: str,
+        values: dict[str, object],
+        mapping: dict[str, str | None],
+        geometry,
+    ) -> None:
+        self.imported[table] = self.imported.get(table, 0) + 1
+        self.aixm_counts[aixm_type] = self.aixm_counts.get(aixm_type, 0) + 1
+        self.pairs[(aixm_type, table)] = self.pairs.get((aixm_type, table), 0) + 1
+        attributes: list[dict[str, object]] = []
+        for source, destination in sorted(mapping.items()):
+            value = values.get(destination) if destination else None
+            text = None if value is None else str(value)
+            key = (aixm_type, table, source, destination)
+            stats = self.mappings.setdefault(key, {"count": 0, "values": {}})
+            if destination is not None and text is not None:
+                stats["count"] += 1
+                seen = stats["values"]
+                assert isinstance(seen, dict)
+                seen[text] = seen.get(text, 0) + 1
+            attributes.append({"from": source, "to": destination, "value": text})
+        self.features.append(
+            {
+                "id": str(feature_id),
+                "aixm": aixm_type,
+                "agfs": table,
+                "geometry": "Yes" if geometry is not None else "None",
+                "attributes": attributes,
+            }
+        )
+
+    def to_payload(self) -> dict[str, object]:
+        by_agfs: list[dict[str, object]] = []
+        for table, total in sorted(self.imported.items()):
+            sources = [
+                {"type": aixm, "count": count}
+                for (aixm, target), count in self.pairs.items()
+                if target == table
+            ]
+            sources.sort(key=lambda item: (-item["count"], item["type"]))
+            by_agfs.append({"type": table, "total": total, "sources": sources})
+
+        by_aixm: list[dict[str, object]] = []
+        for aixm, total in sorted(self.aixm_counts.items()):
+            targets = [
+                {"type": table, "count": count}
+                for (source, table), count in self.pairs.items()
+                if source == aixm
+            ]
+            targets.sort(key=lambda item: (-item["count"], item["type"]))
+            by_aixm.append({"type": aixm, "total": total, "targets": targets})
+
+        mappings: list[dict[str, object]] = []
+        for (aixm, table), count in sorted(self.pairs.items()):
+            mapped: list[dict[str, object]] = []
+            unmapped: list[dict[str, object]] = []
+            for (src_aixm, src_table, source, destination), stats in sorted(
+                self.mappings.items(),
+                key=lambda item: (
+                    item[0][0], item[0][1], item[0][2], item[0][3] or ""
+                ),
+            ):
+                if (src_aixm, src_table) != (aixm, table):
+                    continue
+                seen = stats["values"]
+                assert isinstance(seen, dict)
+                entry = {
+                    "from": source,
+                    "to": destination,
+                    "count": stats["count"],
+                    "distinct": len(seen),
+                    "values": sorted(
+                        ((str(value), uses) for value, uses in seen.items()),
+                        key=lambda item: (-item[1], item[0]),
+                    )[:8],
+                }
+                (mapped if destination else unmapped).append(entry)
+            mapped.sort(key=lambda entry: (-entry["count"], entry["from"]))
+            unmapped.sort(key=lambda entry: entry["from"])
+            mapped_columns = {entry["to"] for entry in mapped}
+            mappings.append(
+                {
+                    "aixm": aixm,
+                    "agfs": table,
+                    "features": count,
+                    "mapped": mapped,
+                    "unmapped": unmapped,
+                    "columns": self.columns.get(table, []),
+                    "unmappedColumns": [
+                        column
+                        for column in self.columns.get(table, [])
+                        if column not in mapped_columns
+                    ],
+                }
+            )
+
+        return {
+            "meta": {
+                "generated": self.generated,
+                "xml": str(self.xml),
+                "gpkg": str(self.output),
+                "imported": len(self.features),
+                "importedTables": len([count for count in self.imported.values() if count]),
+                "aixmTypes": len(self.aixm_counts),
+                "agfsTypes": len([c for c in self.imported.values() if c]),
+                "skipped": sum(self.skipped.values()),
+                "warnings": len(self.warnings),
+            },
+            "byAgfs": by_agfs,
+            "byAixm": by_aixm,
+            "features": self.features,
+            "mappings": mappings,
+            "skipped": [
+                {"type": name, "count": count}
+                for name, count in sorted(self.skipped.items())
+            ],
+            "audit": {
+                "rows": [
+                    {"table": table, "count": count}
+                    for table, count in sorted(self.reverse_row_counts.items())
+                ],
+                "emptyAttributes": [
+                    {"table": table, "attributes": attributes}
+                    for table, attributes in sorted(
+                        self.reverse_empty_attributes.items()
+                    )
+                    if attributes
+                ],
+            },
+            "geometry": {
+                "refs": [
+                    {"href": href, "count": count}
+                    for href, count in sorted(self.geo_border_refs.items())
+                ],
+                "warnings": self.warnings,
+            },
+        }
 
 
-def mapping_log_line(source: str, destination: str | None) -> str:
-    if destination is None:
-        marker = "[BAD]"
-        color = "\033[31m"
-        result = "unmapped"
-    else:
-        marker = "[OK] "
-        color = "\033[32m"
-        result = destination
-    reset = "\033[0m" if sys.stdout.isatty() else ""
-    return f"    {color}{marker}{reset}{source} -> {result}"
+HTML_REPORT_TEMPLATE = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIXM to AGFS migration dashboard</title>
+<style>
+  :root {
+    --bg: #0b1220; --panel: #131e33; --panel-2: #18263f; --line: #2a3b58;
+    --text: #e8eefb; --muted: #94a6c4; --accent: #4cc9f0; --good: #5dd39e;
+    --warn: #ffb703; --bad: #ff6b81; --shadow: 0 12px 30px rgba(0,0,0,.28);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 28px 24px 60px; }
+  header.hero { background: linear-gradient(135deg,#15325c,#0d1830 60%,#20123f);
+                border: 1px solid var(--line); border-radius: 16px; padding: 28px 32px;
+                box-shadow: var(--shadow); }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: .3px; }
+  h2 { font-size: 18px; margin: 0 0 14px; }
+  h3 { font-size: 15px; margin: 18px 0 8px; color: var(--accent); }
+  .sub { color: var(--muted); }
+  .meta { margin-top: 14px; display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+  .meta code { color: var(--text); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(175px,1fr));
+           gap: 14px; margin: 22px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+          padding: 16px 18px; }
+  .card .value { font-size: 30px; font-weight: 700; }
+  .card .label { color: var(--muted); font-size: 12px; text-transform: uppercase;
+                 letter-spacing: .08em; }
+  .card.good .value { color: var(--good); }
+  .card.warn .value { color: var(--warn); }
+  section.panel { background: var(--panel); border: 1px solid var(--line);
+                  border-radius: 14px; padding: 20px 22px; margin-bottom: 20px;
+                  box-shadow: var(--shadow); }
+  .table-wrap { overflow: auto; max-height: 560px; border: 1px solid var(--line);
+                border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 9px 11px; text-align: left; border-bottom: 1px solid var(--line);
+           vertical-align: top; }
+  thead th { position: sticky; top: 0; background: var(--panel-2); z-index: 1;
+             white-space: nowrap; }
+  tbody tr:hover { background: rgba(76,201,240,.07); }
+  tbody tr[data-feature] { cursor: pointer; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .chip { border: 1px solid #3b6ea5; background: #1b3a5c; color: #cfeaff;
+          border-radius: 999px; padding: 3px 10px; margin: 2px 4px 2px 0;
+          cursor: pointer; font-size: 12px; }
+  .chip:hover { background: #24527d; }
+  .btn { border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+         border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+  .btn:hover { border-color: var(--accent); }
+  .tabs { display: flex; gap: 8px; margin: 12px 0; }
+  .tab { border: 1px solid var(--line); background: transparent; color: var(--muted);
+         border-radius: 8px; padding: 7px 13px; cursor: pointer; }
+  .tab.active { background: #1b3a5c; color: #cfeaff; border-color: #3b6ea5; }
+  input.search { width: min(420px,100%); background: #0e1729; color: var(--text);
+                 border: 1px solid var(--line); border-radius: 8px;
+                 padding: 9px 12px; margin-bottom: 12px; }
+  .muted { color: var(--muted); }
+  .pill { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 11px;
+          font-weight: 600; }
+  .pill.ok { background: rgba(93,211,158,.16); color: var(--good); }
+  .pill.no { background: rgba(255,107,129,.16); color: var(--bad); }
+  .pill.neutral { background: rgba(148,166,196,.16); color: var(--muted); }
+  tr.unmapped-row td { color: var(--bad); background: rgba(255,107,129,.07); }
+  tr.unmapped-row td:first-child { font-weight: 700; }
+  .hidden { display: none !important; }
+  .modal { position: fixed; inset: 0; background: rgba(4,8,16,.78); display: flex;
+           align-items: center; justify-content: center; padding: 24px; z-index: 10; }
+  .dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+            width: min(1160px, 100%); max-height: 88vh; overflow: auto; padding: 22px 24px;
+            box-shadow: var(--shadow); }
+  .dialog-head { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+  .dialog-head h2 { word-break: break-word; }
+  .close { font-size: 22px; line-height: 1; border: 0; background: transparent;
+           color: var(--muted); cursor: pointer; }
+  .meta-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr));
+               gap: 10px; margin: 12px 0; }
+  .meta-grid div { background: var(--panel-2); border: 1px solid var(--line);
+                   border-radius: 8px; padding: 8px 11px; }
+  .meta-grid span { display: block; color: var(--muted); font-size: 11px;
+                    text-transform: uppercase; letter-spacing: .06em; }
+  ul.tight { margin: 6px 0; padding-left: 20px; }
+  footer { color: var(--muted); text-align: center; font-size: 12px; padding: 10px; }
+  @media (max-width: 720px) { .wrap { padding: 14px; } header.hero { padding: 20px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>AIXM &rarr; AGFS migration dashboard</h1>
+    <div class="sub">Feature import counts, bidirectional type/attribute mapping and per-feature drill-down.</div>
+    <div class="meta">
+      <div>Source: <code id="meta-xml"></code></div>
+      <div>GeoPackage: <code id="meta-gpkg"></code></div>
+      <div>Generated: <code id="meta-generated"></code></div>
+    </div>
+  </header>
+
+  <div class="cards" id="cards"></div>
+
+  <section class="panel">
+    <h2>Imported features by AGFS type (where they came from)</h2>
+    <p class="muted">Click an AIXM source chip to inspect its attribute mapping.</p>
+    <div class="table-wrap"><table id="by-agfs"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>Imported features by AIXM type (where they were mapped)</h2>
+    <p class="muted">Click an AGFS target chip to inspect its attribute mapping.</p>
+    <div class="table-wrap"><table id="by-aixm"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>Feature drill-down</h2>
+    <p class="muted">Search by feature ID, AIXM type or AGFS type, then click a row to see every mapped attribute in both directions.</p>
+    <input id="feature-search" class="search" type="search" placeholder="Search features...">
+    <div class="table-wrap"><table id="features-table"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>Attribute mapping (aggregate)</h2>
+    <p class="muted">Occurrences and distinct values are counted over imported features. Unmapped AIXM fields and AGFS attributes are listed too.</p>
+    <div class="table-wrap"><table id="mappings-table"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>GeoPackage reverse audit</h2>
+    <div id="audit"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Skipped AIXM features</h2>
+    <div id="skipped"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Geometry resolution notes</h2>
+    <div id="geometry"></div>
+  </section>
+
+  <footer>Self-contained HTML report &mdash; no external assets required.</footer>
+</div>
+
+<div class="modal hidden" id="modal">
+  <div class="dialog">
+    <div class="dialog-head">
+      <h2 id="modal-title"></h2>
+      <button class="close" type="button" title="Close" onclick="closeModal()">&times;</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script id="report-data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("report-data").textContent);
+const $ = (selector) => document.querySelector(selector);
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const number = (value) => Number(value || 0).toLocaleString();
+const empty = (rows, label) => rows.length
+  ? "" : '<p class="muted">' + escapeHtml(label) + "</p>";
+
+$("#meta-xml").textContent = data.meta.xml;
+$("#meta-gpkg").textContent = data.meta.gpkg;
+$("#meta-generated").textContent = data.meta.generated;
+
+$("#cards").innerHTML = [
+  ["Imported features", data.meta.imported, "good"],
+  ["AGFS types used", data.meta.agfsTypes, ""],
+  ["AIXM source types", data.meta.aixmTypes, ""],
+  ["Skipped features", data.meta.skipped, data.meta.skipped ? "warn" : ""],
+  ["Geometry warnings", data.meta.warnings, data.meta.warnings ? "warn" : ""],
+].map(([label, value, tone]) =>
+  '<div class="card ' + tone + '"><div class="value">' + number(value) +
+  '</div><div class="label">' + escapeHtml(label) + "</div></div>").join("");
+
+$("#by-agfs").innerHTML =
+  "<thead><tr><th>AGFS type</th><th class='num'>Features</th><th>Imported from AIXM</th></tr></thead><tbody>" +
+  (data.byAgfs.map((row) =>
+    "<tr><td><strong>" + escapeHtml(row.type) + "</strong></td><td class='num'>" +
+    number(row.total) + "</td><td>" + row.sources.map((source) =>
+      '<button class="chip" data-mapping data-aixm="' + escapeHtml(source.type) +
+      '" data-agfs="' + escapeHtml(row.type) + '">' + escapeHtml(source.type) +
+      ": " + number(source.count) + "</button>").join("") + "</td></tr>").join("") ||
+   '<tr><td colspan="3" class="muted">None</td></tr>') + "</tbody>";
+
+$("#by-aixm").innerHTML =
+  "<thead><tr><th>AIXM type</th><th class='num'>Features</th><th>Mapped to AGFS</th></tr></thead><tbody>" +
+  (data.byAixm.map((row) =>
+    "<tr><td><strong>" + escapeHtml(row.type) + "</strong></td><td class='num'>" +
+    number(row.total) + "</td><td>" + row.targets.map((target) =>
+      '<button class="chip" data-mapping data-aixm="' + escapeHtml(row.type) +
+      '" data-agfs="' + escapeHtml(target.type) + '">' + escapeHtml(target.type) +
+      ": " + number(target.count) + "</button>").join("") + "</td></tr>").join("") ||
+   '<tr><td colspan="3" class="muted">None</td></tr>') + "</tbody>";
+
+const globallyMappedColumns = new Set(data.mappings.flatMap((item) =>
+  item.mapped.map((entry) => entry.to).filter(Boolean)));
+
+function unmappedLabel(column) {
+  return globallyMappedColumns.has(column)
+    ? "no AIXM source in this pair"
+    : "not mapped to AIXM";
+}
+
+function featureColumnRows(feature) {
+  const mapping = data.mappings.find((item) =>
+    item.aixm === feature.aixm && item.agfs === feature.agfs);
+  return (mapping ? mapping.columns : []).map((column) => {
+    const entries = feature.attributes.filter((item) =>
+      item.to === column && item.value !== null && item.value !== undefined);
+    const sources = mapping ? mapping.mapped.filter((item) => item.to === column) : [];
+    return {
+      to: column,
+      from: entries.map((item) => item.from).join(" | ") || null,
+      value: entries.map((item) => item.value).join(" | ") || null,
+      count: sources.reduce((sum, item) => sum + (item.count || 0), 0),
+      mapped: sources.length > 0,
+      hasValue: entries.length > 0,
+    };
+  });
+}
+
+function attributeRows(attributes, feature, reverse) {
+  const mapping = data.mappings.find((item) =>
+    item.aixm === feature.aixm && item.agfs === feature.agfs);
+  const rows = (reverse ? featureColumnRows(feature) : attributes.map((item) => {
+    const uses = item.to && mapping
+      ? (mapping.mapped.find((entry) => entry.from === item.from && entry.to === item.to) || {}).count || 0
+      : 0;
+    return {
+      from: item.from, to: item.to, value: item.value, count: uses,
+      mapped: item.to !== null && item.to !== undefined,
+      hasValue: item.value !== null && item.value !== undefined,
+    };
+  })).sort((a, b) => reverse
+    ? String(a.to).localeCompare(String(b.to)) || String(a.from || "").localeCompare(String(b.from || ""))
+    : String(a.from).localeCompare(String(b.from)));
+  const head = reverse
+    ? "<th>#</th><th>AGFS attribute</th><th>AIXM path</th><th>Value</th><th class='num'>Values mapped</th><th>Status</th>"
+    : "<th>#</th><th>AIXM path</th><th>AGFS attribute</th><th>Value</th><th class='num'>Values mapped</th><th>Status</th>";
+  const body = rows.map((row, index) => {
+    const unmapped = reverse && !row.mapped;
+    const status = reverse
+      ? (unmapped ? unmappedLabel(row.to)
+        : (row.hasValue ? "mapped" : "no value for this feature"))
+      : (row.mapped ? "mapped" : "unmapped");
+    const tone = unmapped ? "no" : (status === "mapped" ? "ok" : "neutral");
+    const cells = reverse
+      ? [escapeHtml(row.to), escapeHtml(row.from || "—")]
+      : [escapeHtml(row.from), escapeHtml(row.to || "—")];
+    return "<tr" + (unmapped ? " class='unmapped-row'" : "") + "><td class='num'>" + (index + 1) +
+      "</td><td>" + cells[0] + "</td><td>" + cells[1] + "</td><td>" +
+      escapeHtml(row.value || "—") + "</td><td class='num'>" + number(row.count) +
+      "</td><td><span class='pill " + tone + "'>" + escapeHtml(status) + "</span></td></tr>";
+  }).join("");
+  return "<div class='table-wrap'><table><thead><tr>" + head +
+    "</tr></thead><tbody>" + (body || '<tr><td colspan="6" class="muted">None</td></tr>') +
+    "</tbody></table></div>";
+}
+
+function showFeature(index) {
+  const feature = data.features[index];
+  if (!feature) return;
+  const info = [
+    ["AIXM type", feature.aixm], ["AGFS type", feature.agfs],
+    ["Geometry", feature.geometry], ["Attributes", feature.attributes.length],
+  ].map(([label, value]) => "<div><span>" + label + "</span>" + escapeHtml(value) + "</div>").join("");
+  $("#modal-body").innerHTML = "<div class='meta-grid'>" + info + "</div>" +
+    "<div class='tabs'><button class='tab active' data-dir='forward'>AIXM &rarr; AGFS</button>" +
+    "<button class='tab' data-dir='reverse'>AGFS &rarr; AIXM</button></div>" +
+    "<div data-panel='forward'>" + attributeRows(feature.attributes, feature, false) + "</div>" +
+    "<div data-panel='reverse' class='hidden'>" + attributeRows(feature.attributes, feature, true) + "</div>";
+  openModal("Feature " + feature.id);
+}
+
+function aggregateColumnRows(mapping) {
+  return mapping.columns.map((column) => {
+    const sources = mapping.mapped.filter((item) => item.to === column);
+    const valueCounts = {};
+    sources.forEach((entry) => (entry.values || []).forEach(([value, count]) => {
+      valueCounts[value] = (valueCounts[value] || 0) + count;
+    }));
+    return {
+      to: column,
+      from: sources.map((entry) => entry.from).join(" | ") || null,
+      count: sources.reduce((sum, entry) => sum + (entry.count || 0), 0),
+      distinct: Object.keys(valueCounts).length,
+      values: Object.entries(valueCounts).sort((a, b) =>
+        b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, 8),
+      mapped: sources.length > 0,
+    };
+  });
+}
+
+function mappingTable(mapping, reverse) {
+  const rows = [...(reverse ? aggregateColumnRows(mapping) : mapping.mapped)].sort((a, b) => reverse
+    ? String(a.to).localeCompare(String(b.to))
+    : String(a.from).localeCompare(String(b.from)) || String(a.to).localeCompare(String(b.to)));
+  const head = reverse
+    ? "<th>#</th><th>AGFS attribute</th><th>AIXM path</th><th class='num'>Values mapped</th><th class='num'>Distinct values</th><th>Top values</th><th>Status</th>"
+    : "<th>#</th><th>AIXM path</th><th>AGFS attribute</th><th class='num'>Values mapped</th><th class='num'>Distinct values</th><th>Top values</th>";
+  const body = rows.map((entry, index) => {
+    const values = (entry.values || []).map(([value, count]) =>
+      escapeHtml(value) + " (" + number(count) + ")").join(", ") || "—";
+    const unmapped = reverse && !entry.mapped;
+    const cells = reverse
+      ? [escapeHtml(entry.to), escapeHtml(entry.from || "—")]
+      : [escapeHtml(entry.from), escapeHtml(entry.to)];
+    const status = reverse
+      ? "<td><span class='pill " + (unmapped ? "no" : "ok") + "'>" +
+        escapeHtml(unmapped ? unmappedLabel(entry.to) : "mapped") + "</span></td>"
+      : "";
+    return "<tr" + (unmapped ? " class='unmapped-row'" : "") + "><td class='num'>" + (index + 1) +
+      "</td><td>" + cells[0] + "</td><td>" + cells[1] + "</td><td class='num'>" +
+      number(entry.count) + "</td><td class='num'>" + number(entry.distinct) +
+      "</td><td>" + values + "</td>" + status + "</tr>";
+  }).join("");
+  const colspan = reverse ? 7 : 6;
+  return "<div class='table-wrap'><table><thead><tr>" + head +
+    "</tr></thead><tbody>" + (body || '<tr><td colspan="' + colspan +
+    '" class="muted">None</td></tr>') + "</tbody></table></div>";
+}
+
+function showMapping(aixm, agfs) {
+  const mapping = data.mappings.find((item) => item.aixm === aixm && item.agfs === agfs);
+  if (!mapping) return;
+  const info = [
+    ["AIXM type", aixm], ["AGFS type", agfs],
+    ["Features", mapping.features],
+    ["Mapped attributes", mapping.mapped.length],
+    ["Unmapped AIXM fields", mapping.unmapped.length],
+    ["Unmapped AGFS attributes", mapping.unmappedColumns.length],
+  ].map(([label, value]) => "<div><span>" + label + "</span>" + escapeHtml(value) + "</div>").join("");
+  let html = "<div class='meta-grid'>" + info + "</div>" +
+    "<div class='tabs'><button class='tab active' data-dir='forward'>AIXM &rarr; AGFS</button>" +
+    "<button class='tab' data-dir='reverse'>AGFS &rarr; AIXM</button></div>" +
+    "<div data-panel='forward'>" + mappingTable(mapping, false) + "</div>" +
+    "<div data-panel='reverse' class='hidden'>" + mappingTable(mapping, true) + "</div>" +
+    "<h3>AIXM fields not imported</h3>" +
+    (mapping.unmapped.length
+      ? "<div class='table-wrap'><table><thead><tr><th>#</th><th>AIXM path</th><th class='num'>Seen in features</th></tr></thead><tbody>" +
+        mapping.unmapped.map((entry, index) => "<tr><td class='num'>" + (index + 1) +
+          "</td><td>" + escapeHtml(entry.from) + "</td><td class='num'>" +
+          number(entry.count) + "</td></tr>").join("") + "</tbody></table></div>"
+      : '<p class="muted">None</p>');
+  $("#modal-body").innerHTML = html;
+  openModal("Mapping " + aixm + " → " + agfs);
+}
+
+function openModal(title) {
+  $("#modal-title").textContent = title;
+  $("#modal").classList.remove("hidden");
+}
+function closeModal() { $("#modal").classList.add("hidden"); }
+$("#modal").addEventListener("click", (event) => {
+  if (event.target === $("#modal")) closeModal();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeModal();
+});
+document.addEventListener("click", (event) => {
+  const chip = event.target.closest("[data-mapping]");
+  if (chip) { showMapping(chip.dataset.aixm, chip.dataset.agfs); return; }
+  const feature = event.target.closest("[data-feature]");
+  if (feature) { showFeature(Number(feature.dataset.feature)); return; }
+  const tab = event.target.closest("[data-dir]");
+  if (tab) {
+    const reverse = tab.dataset.dir === "reverse";
+    tab.parentElement.querySelectorAll("[data-dir]").forEach((button) =>
+      button.classList.toggle("active", button === tab));
+    $("#modal-body").querySelectorAll("[data-panel]").forEach((panel) =>
+      panel.classList.toggle("hidden", (panel.dataset.panel === "reverse") !== reverse));
+  }
+});
+
+const featureHead = "<thead><tr><th class='num'>#</th><th>Feature ID</th><th>AIXM type</th><th>AGFS type</th><th class='num'>Mapped attributes</th><th>Geometry</th></tr></thead><tbody>";
+function renderFeatures(filter) {
+  const needle = filter.trim().toLowerCase();
+  const rows = data.features.map((feature, index) => ({ feature, index })).filter(({ feature }) =>
+    !needle || [feature.id, feature.aixm, feature.agfs].some((value) =>
+      String(value).toLowerCase().includes(needle)));
+  $("#features-table").innerHTML = featureHead + (rows.map(({ feature, index }) =>
+    "<tr data-feature='" + index + "'><td class='num'>" + (index + 1) +
+    "</td><td>" + escapeHtml(feature.id) + "</td><td>" + escapeHtml(feature.aixm) +
+    "</td><td>" + escapeHtml(feature.agfs) + "</td><td class='num'>" +
+    feature.attributes.filter((a) => a.to).length + "</td><td><span class='pill " +
+    (feature.geometry === "Yes" ? "ok" : "no") + "'>" + escapeHtml(feature.geometry) +
+    "</span></td></tr>").join("") ||
+    '<tr><td colspan="6" class="muted">No matching features</td></tr>') + "</tbody>";
+}
+renderFeatures("");
+$("#feature-search").addEventListener("input", (event) => renderFeatures(event.target.value));
+
+$("#mappings-table").innerHTML =
+  "<thead><tr><th>AIXM type</th><th>AGFS type</th><th class='num'>Features</th><th class='num'>Mapped attributes</th><th class='num'>Unmapped AIXM fields</th><th>Detail</th></tr></thead><tbody>" +
+  (data.mappings.map((mapping) =>
+    "<tr><td>" + escapeHtml(mapping.aixm) + "</td><td>" + escapeHtml(mapping.agfs) +
+    "</td><td class='num'>" + number(mapping.features) + "</td><td class='num'>" +
+    number(mapping.mapped.length) + "</td><td class='num'>" + number(mapping.unmapped.length) +
+    "</td><td><button class='btn' data-mapping data-aixm='" + escapeHtml(mapping.aixm) +
+    "' data-agfs='" + escapeHtml(mapping.agfs) + "'>Open</button></td></tr>").join("") ||
+   '<tr><td colspan="6" class="muted">None</td></tr>') + "</tbody>";
+
+const audit = data.audit;
+$("#audit").innerHTML =
+  "<h3>Records per AGFS table</h3><div class='table-wrap'><table><thead><tr><th>AGFS type</th><th class='num'>Records</th></tr></thead><tbody>" +
+  audit.rows.map((row) => "<tr><td>" + escapeHtml(row.table) + "</td><td class='num'>" +
+    number(row.count) + "</td></tr>").join("") + "</tbody></table></div>" +
+  "<h3>AGFS features with no records</h3>" + (audit.rows.filter((row) => !row.count).map((row) =>
+    escapeHtml(row.table)).join(", ") || '<span class="muted">None</span>') +
+  "<h3>AGFS attributes with no values</h3>" + (audit.emptyAttributes.length
+    ? "<div class='table-wrap'><table><thead><tr><th>AGFS type</th><th>Attributes</th></tr></thead><tbody>" +
+      audit.emptyAttributes.map((row) => "<tr><td>" + escapeHtml(row.table) +
+        "</td><td>" + row.attributes.map((name) => escapeHtml(name)).join(", ") +
+        "</td></tr>").join("") + "</tbody></table></div>"
+    : '<p class="muted">None</p>');
+
+$("#skipped").innerHTML = data.skipped.length
+  ? "<div class='table-wrap'><table><thead><tr><th>AIXM type</th><th class='num'>Skipped</th></tr></thead><tbody>" +
+    data.skipped.map((row) => "<tr><td>" + escapeHtml(row.type) + "</td><td class='num'>" +
+      number(row.count) + "</td></tr>").join("") + "</tbody></table></div>"
+  : '<p class="muted">None</p>';
+
+$("#geometry").innerHTML =
+  "<h3>GeoBorder curves followed through xlink</h3>" + (data.geometry.refs.length
+    ? "<ul class='tight'>" + data.geometry.refs.map((ref) => "<li>" + escapeHtml(ref.href) +
+      ": " + number(ref.count) + " lookup(s)</li>").join("") + "</ul>"
+    : '<p class="muted">None</p>') +
+  "<h3>Warnings</h3>" + (data.geometry.warnings.length
+    ? "<ul class='tight'>" + data.geometry.warnings.map((warning) =>
+      "<li>" + escapeHtml(warning) + "</li>").join("") + "</ul>"
+    : '<p class="muted">None</p>');
+</script>
+</body>
+</html>
+"""
+
+
+def render_html_report(report: MigrationReport, path: Path) -> None:
+    """Write a self-contained, interactive dashboard for ``report``."""
+    payload = json.dumps(report.to_payload(), indent=2, ensure_ascii=False)
+    # Prevent the JSON script block from being closed by embedded markup.
+    payload = payload.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(HTML_REPORT_TEMPLATE.replace("__DATA__", payload), encoding="utf-8")
+
+
+def log_progress(position: int, total: int, written: int, elapsed: float) -> None:
+    """Print a single, flushed progress line while features are imported."""
+    percent = position / total * 100 if total else 100.0
+    print(
+        f"[{elapsed:7.1f}s] Processed {position:>5}/{total} AIXM features "
+        f"({percent:5.1f}%) - {written} records written",
+        flush=True,
+    )
 
 
 def normalize_limit_values(element: ET.Element, values: dict[str, object]) -> None:
@@ -1115,7 +1751,7 @@ def import_feature(
     feature: ET.Element,
     available: set[str],
     geometries: dict[str, tuple[str, str]],
-    field_report: dict[str, dict[str, str | None]] | None = None,
+    report: MigrationReport | None = None,
     geometry_index: AixmGeometryIndex | None = None,
     owner_state=None,
 ) -> str | None:
@@ -1155,17 +1791,19 @@ def import_feature(
         normalize_runway_direction_light_system_values(time_slice, values)
     if feature_type == "RunwayCentrelinePoint":
         normalize_runway_centreline_point_values(time_slice, values)
-    if field_report is not None:
-        merge_field_mapping(
-            field_report,
-            feature_field_mapping(connection, table, time_slice, values, feature_type),
-        )
+    mapping = (
+        feature_field_mapping(connection, table, time_slice, values, feature_type)
+        if report is not None
+        else {}
+    )
     values = {key: value for key, value in values.items() if key in table_columns(connection, table)}
     values["id"] = feature_id
     geometry = make_geometry(
         feature, geometries.get(table, ("", "", 0))[1], geometry_index, owner_state
     )
     write_row(connection, gpkg, table, values, geometry, geometries)
+    if report is not None:
+        report.record_feature(feature_type, table, feature_id, values, mapping, geometry)
     return table
 
 
@@ -1176,7 +1814,7 @@ def import_nested_light_elements(
     time_slice: ET.Element,
     available: set[str],
     geometries: dict[str, tuple[str, str, int]],
-    field_report: dict[str, str | None],
+    report: MigrationReport | None = None,
     geometry_index: AixmGeometryIndex | None = None,
     owner_state=None,
 ) -> int:
@@ -1201,8 +1839,7 @@ def import_nested_light_elements(
         flatten(light_element, values)
         normalize_temporal_values(time_slice, values)
         values["lightSystemID"] = parent_id
-        merge_field_mapping(
-            field_report,
+        mapping = (
             feature_field_mapping(
                 connection,
                 "LightElement",
@@ -1210,7 +1847,9 @@ def import_nested_light_elements(
                 values,
                 "LightElement",
                 path_prefix,
-            ),
+            )
+            if report is not None
+            else {}
         )
         values = {
             key: value
@@ -1225,6 +1864,10 @@ def import_nested_light_elements(
         if geometry is None:
             continue
         write_row(connection, gpkg, "LightElement", values, geometry, geometries)
+        if report is not None:
+            report.record_feature(
+                "LightElement", "LightElement", light_id, values, mapping, geometry
+            )
         imported_count += 1
     return imported_count
 
@@ -1254,7 +1897,14 @@ def main() -> None:
         default=DEFAULT_OUTPUT_GPKG,
         help="Output GeoPackage that receives the imported features.",
     )
+    parser.add_argument(
+        "--report",
+        type=Path,
+        default=None,
+        help="HTML dashboard path (default: <gpkg>.report.html).",
+    )
     args = parser.parse_args()
+    started = time.perf_counter()
 
     reference_paths = [path.resolve() for path in args.reference_xml]
     for path in reference_paths:
@@ -1267,64 +1917,76 @@ def main() -> None:
         parser.error("--template and --gpkg must be different files")
     if not template.is_file():
         parser.error(f"Template GeoPackage not found: {template}")
+    print(f"Reading AIXM source: {args.xml.resolve()}", flush=True)
+    for path in reference_paths:
+        print(f"Reading xlink reference: {path}", flush=True)
+    print(f"Reading template GeoPackage: {template}", flush=True)
     output.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(template, output)
 
+    report_path = (args.report or output.with_suffix(".report.html")).resolve()
     tree = ET.parse(args.xml)
     geometry_index = AixmGeometryIndex([args.xml, *reference_paths])
-    imported: dict[str, int] = {}
-    skipped: dict[str, int] = {}
-    field_reports: dict[tuple[str, str], dict[str, dict[str, str | None]]] = {}
-    reverse_row_counts: dict[str, int] = {}
-    reverse_empty_attributes: dict[str, list[str]] = {}
+    report = MigrationReport(args.xml.resolve(), output)
+    table_columns_by_name: dict[str, set[str]] = {}
     with sqlite3.connect(output) as connection:
         available = {row[0] for row in connection.execute("SELECT table_name FROM gpkg_contents")}
         geometries = geometry_info(connection)
+        table_columns_by_name = {
+            table: table_columns(connection, table) for table in available
+        }
         trigger_sql = suspend_spatial_triggers(connection)
-        for member in tree.findall(f".//{{{MESSAGE}}}hasMember"):
-            feature = next((child for child in member if child.tag.startswith(f"{{{AIXM}}}")), None)
-            if feature is None:
-                continue
+        members = [
+            child
+            for member in tree.findall(f".//{{{MESSAGE}}}hasMember")
+            for child in member
+            if child.tag.startswith(f"{{{AIXM}}}")
+        ]
+        total_features = len(members)
+        print(f"Processing {total_features} AIXM features...", flush=True)
+        for position, feature in enumerate(members, start=1):
+            completed = position - 1
+            if completed and completed % 100 == 0:
+                log_progress(
+                    completed,
+                    total_features,
+                    len(report.features),
+                    time.perf_counter() - started,
+                )
             feature_type = local_name(feature.tag)
             table = target_table(feature_type, available, feature)
             if table is None:
-                skipped[feature_type] = skipped.get(feature_type, 0) + 1
+                report.record_skip(feature_type)
                 continue
             owner_state = geometry_index.state_for(feature)
-            feature_report = field_reports.setdefault((feature_type, table), {})
             imported_table = import_feature(
                 connection,
                 output,
                 feature,
                 available,
                 geometries,
-                feature_report,
+                report,
                 geometry_index,
                 owner_state,
             )
             if imported_table is None:
-                skipped[feature_type] = skipped.get(feature_type, 0) + 1
-            else:
-                imported[imported_table] = imported.get(imported_table, 0) + 1
+                report.record_skip(feature_type)
 
             time_slice = next(
                 (child for child in feature if local_name(child.tag) == "timeSlice"),
                 feature,
             )
-            light_report = field_reports.setdefault(("LightElement", "LightElement"), {})
-            light_count = import_nested_light_elements(
+            import_nested_light_elements(
                 connection,
                 output,
                 feature,
                 time_slice,
                 available,
                 geometries,
-                light_report,
+                report,
                 geometry_index,
                 owner_state,
             )
-            if light_count:
-                imported["LightElement"] = imported.get("LightElement", 0) + light_count
 
             if feature_type == "VerticalStructure":
                 obstacle_id = feature_identifier(feature)
@@ -1333,7 +1995,7 @@ def main() -> None:
                 ):
                     table = part_table(part)
                     if table not in available:
-                        skipped["VerticalStructurePart"] = skipped.get("VerticalStructurePart", 0) + 1
+                        report.record_skip("VerticalStructurePart")
                         continue
                     part_id = f"{obstacle_id}-part-{index}"
                     values: dict[str, object] = {"id": part_id, "isPartOf_obstacle": obstacle_id}
@@ -1343,16 +2005,12 @@ def main() -> None:
                     normalize_obstacle_part_elevation(values)
                     normalize_obstacle_part_mobile(part, values)
                     normalize_obstacle_part_lighting(part, values)
-                    feature_report = field_reports.setdefault(("VerticalStructurePart", table), {})
-                    merge_field_mapping(
-                        feature_report,
-                        feature_field_mapping(
-                            connection,
-                            table,
-                            part,
-                            values,
-                            "VerticalStructurePart",
-                        ),
+                    part_mapping = feature_field_mapping(
+                        connection,
+                        table,
+                        part,
+                        values,
+                        "VerticalStructurePart",
                     )
                     values = {
                         key: value
@@ -1364,10 +2022,19 @@ def main() -> None:
                         part, geometries[table][1], geometry_index, owner_state
                     )
                     if geometry is None:
-                        skipped["VerticalStructurePart"] = skipped.get("VerticalStructurePart", 0) + 1
+                        report.record_skip("VerticalStructurePart")
                         continue
                     write_row(connection, output, table, values, geometry, geometries)
-                    imported[table] = imported.get(table, 0) + 1
+                    report.record_feature(
+                        "VerticalStructurePart", table, part_id, values, part_mapping, geometry
+                    )
+        if total_features == 0 or total_features % 100:
+            log_progress(
+                total_features,
+                total_features,
+                len(report.features),
+                time.perf_counter() - started,
+            )
         restore_spatial_triggers(connection, trigger_sql)
         connection.commit()
         reverse_row_counts, reverse_empty_attributes = reverse_audit(
@@ -1376,82 +2043,34 @@ def main() -> None:
             geometries,
         )
 
-    imported_total = sum(imported.values())
-    skipped_total = sum(skipped.values())
-    print()
-    print("=" * 64)
-    print("Donlon AIXM migration complete")
-    print(f"Output: {output}")
-    print("=" * 64)
-    print(f"Imported AIXM features into GPKG -> ({imported_total} total)")
-    for table, count in sorted(imported.items()):
-        print(f"  {table:<42} {count:>5}")
-    if not imported:
-        print("  None")
-    print()
-    print()
-    print()
-    print("AIXM to GeoPackage field mapping")
-    for feature_type, table in sorted(field_reports):
-        print(f"  AIXM feature: {feature_type} -> GeoPackage feature: {table}")
-        for source, destination in sorted(field_reports[(feature_type, table)].items()):
-            print(mapping_log_line(source, destination))
-    if not field_reports:
-        print("  None")
-    print()
-    print()
-    print()
-    print("GeoPackage reverse audit")
-    for table, count in sorted(reverse_row_counts.items()):
-        print(f"  {table:<42} {count:>5} records")
-    empty_tables = [table for table, count in reverse_row_counts.items() if count == 0]
-    print()
-    print()
-    print("  GPKG Features with no records")
-    for table in sorted(empty_tables):
-        print(f"    {table}")
-    if not empty_tables:
-        print("    None")
-    print()
-    print()
-    print("  GPKG Attributes with no values")
-    empty_attribute_tables = [
-        table for table, attributes in reverse_empty_attributes.items() if attributes
-    ]
-    for table in sorted(empty_attribute_tables):
-        print(f"    {table}")
-        for attribute in reverse_empty_attributes[table]:
-            print(f"      - {attribute}")
-    if not empty_attribute_tables:
-        print("    None")
-    print()
-    print(f"Skipped AIXM features unsupported on GPKG or incomplete ({skipped_total} total)")
-    for name, count in sorted(skipped.items()):
-        print(f"  {name:<42} {count:>5}")
-    if not skipped:
-        print("  None")
-    print()
-    print()
-    print("Geometry resolution notes")
-    print("  GeoBorder curves followed through xlink")
-    for href, count in sorted(geometry_index.geo_border_refs.items()):
-        print(f"    {href}: {count} lookup(s)")
-    if not geometry_index.geo_border_refs:
-        print("    None")
-    if "GeoBorder" in skipped:
-        print(
-            "  GeoBorder features have no target table in this GeoPackage; "
+    report.set_context(
+        available,
+        geometries,
+        geometry_index,
+        reverse_row_counts,
+        reverse_empty_attributes,
+        table_columns_by_name,
+    )
+    if "GeoBorder" in report.skipped:
+        report.warnings.append(
+            "GeoBorder features have no target table in this GeoPackage; "
             "they are still used as xlink targets for airspace geometry."
         )
+    render_html_report(report, report_path)
+    elapsed = time.perf_counter() - started
     print()
-    geometry_warnings = sorted(
-        set([*geometry_index.dataset.warnings, *geometry_index.warnings])
-    )
-    for warning in geometry_warnings:
-        print(f"  - {warning}")
-    if not geometry_warnings:
-        print("  None")
-    print("=" * 64)
+    print("Migration summary")
+    print(f"  AIXM features processed : {total_features}")
+    print(f"  Records written         : {len(report.features)}")
+    print(f"  Features skipped        : {sum(report.skipped.values())}")
+    print(f"  Elapsed time            : {elapsed:.2f}s")
+    print(f"  Finished at             : {datetime.now().astimezone().isoformat(timespec='seconds')}")
+    print("  Read files:")
+    for path in [args.xml.resolve(), *reference_paths, template]:
+        print(f"    - {path}")
+    print("  Output files:")
+    for path in [output, report_path]:
+        print(f"    - {path}")
 
 
 if __name__ == "__main__":
