@@ -1,0 +1,468 @@
+server:
+  bind: 0.0.0.0:80
+  url: https://gis.fenfer.es/pygeoapi
+  mimetype: application/json; charset=UTF-8
+  encoding: utf-8
+  language: en-US
+  cors: true
+  map:
+    url: https://tile.openstreetmap.org/{z}/{x}/{y}.png
+    attribution: '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+  limits:
+    default_items: 10
+    max_items: 500
+
+logging:
+  level: INFO
+
+metadata:
+  identification:
+    title: My Geospatial OGC API
+    description: pygeoapi deployment serving GeoPackage layers.
+    keywords: [geospatial, OGC API]
+    keywords_type: theme
+    terms_of_service: https://creativecommons.org/licenses/by/4.0/
+    url: https://gis.fenfer.es/pygeoapi
+  license:
+    name: CC-BY 4.0
+    url: https://creativecommons.org/licenses/by/4.0/
+  provider:
+    name: Organization Name
+    url: https://gis.fenfer.es/pygeoapi
+  contact:
+    name: Administrator
+
+resources:
+  ats_airspace:
+    type: collection
+    title: ATS Airspace
+    description: Air traffic services airspace.
+    keywords: [airspace]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: ATSAirspace
+        id_field: id
+
+  ats_unit:
+    type: collection
+    title: ATS Units
+    description: Air traffic services units.
+    keywords: [airspace]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: ATSUnit
+        id_field: id
+
+  aircraft_stand:
+    type: collection
+    title: Aircraft Stands
+    description: Aircraft stands.
+    keywords: [airport]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: AircraftStand
+        id_field: id
+
+  approach_lighting_system:
+    type: collection
+    title: Approach Lighting Systems
+    description: Approach lighting systems.
+    keywords: [airport]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: ApproachLightingSystem
+        id_field: id
+
+  apron_element:
+    type: collection
+    title: Apron Elements
+    description: Apron elements.
+    keywords: [airport]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: ApronElement
+        id_field: id
+
+  arresting_gear_line_string:
+    type: collection
+    title: Arresting Gear Lines
+    description: Arresting gear line features.
+    keywords: [airport]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: ArrestingGearLineString
+        id_field: id
+
+  arresting_gear_polygon:
+    type: collection
+    title: Arresting Gear Polygons
+    description: Arresting gear polygon features.
+    keywords: [airport]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: ArrestingGearPolygon
+        id_field: id
+
+  guidance_line:
+    type: collection
+    title: Guidance Lines
+    description: Guidance lines.
+    keywords: [airport]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: GuidanceLine
+        id_field: id
+
+  guidance_line_marking:
+    type: collection
+    title: Guidance Line Markings
+    description: Guidance line markings.
+    keywords: [airport]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: GuidanceLineMarking
+        id_field: id
+
+  land_and_hold_short_operations_marking:
+    type: collection
+    title: Land and Hold Short Operations Markings
+    description: Land and hold short operations markings.
+    keywords: [airport]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: LandAndHoldShortOperationsMarking
+        id_field: id
+
+  light_element:
+    type: collection
+    title: Light Elements
+    description: Aeronautical light elements.
+    keywords: [airport]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: LightElement
+        id_field: id
+
+  obstacle:
+    type: collection
+    title: Obstacles
+    description: Non-spatial obstacle attributes.
+    keywords: [obstacles]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: OGR
+        data:
+          source_type: GPKG
+          source: /data/donlon.gpkg
+        layer: Obstacle
+        id_field: id
+
+  obstacle_part_line_string:
+    type: collection
+    title: Obstacle Part Lines
+    description: Line geometry parts of obstacles.
+    keywords: [obstacles]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: ObstaclePartLineString
+        id_field: id
+
+  obstacle_part_point:
+    type: collection
+    title: Obstacle Part Points
+    description: Point geometry parts of obstacles.
+    keywords: [obstacles]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: ObstaclePartPoint
+        id_field: id
+
+  obstacle_part_polygon:
+    type: collection
+    title: Obstacle Part Polygons
+    description: Polygon geometry parts of obstacles.
+    keywords: [obstacles]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: ObstaclePartPolygon
+        id_field: id
+
+  organisation:
+    type: collection
+    title: Organisations
+    description: Organisations.
+    keywords: [organisations]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: Organisation
+        id_field: id
+
+  runway:
+    type: collection
+    title: Runways
+    description: Runways.
+    keywords: [runway]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: Runway
+        id_field: id
+
+  runway_blast_pad:
+    type: collection
+    title: Runway Blast Pads
+    description: Runway blast pads.
+    keywords: [runway]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: RunwayBlastPad
+        id_field: id
+
+  runway_centreline_point:
+    type: collection
+    title: Runway Centreline Points
+    description: Runway centreline points.
+    keywords: [runway]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: RunwayCentrelinePoint
+        id_field: id
+
+  runway_direction:
+    type: collection
+    title: Runway Directions
+    description: Runway directions.
+    keywords: [runway]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: RunwayDirection
+        id_field: id
+
+  runway_direction_light_system:
+    type: collection
+    title: Runway Direction Light Systems
+    description: Runway direction light systems.
+    keywords: [runway]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: RunwayDirectionLightSystem
+        id_field: id
+
+  runway_element:
+    type: collection
+    title: Runway Elements
+    description: Runway elements.
+    keywords: [runway]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: RunwayElement
+        id_field: id
+
+  runway_marking:
+    type: collection
+    title: Runway Markings
+    description: Runway markings.
+    keywords: [runway]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: RunwayMarking
+        id_field: id
+
+  runway_protect_area:
+    type: collection
+    title: Runway Protect Areas
+    description: Runway protect areas.
+    keywords: [runway]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: RunwayProtectArea
+        id_field: id
+
+  runway_protect_area_light_system:
+    type: collection
+    title: Runway Protect Area Light Systems
+    description: Runway protect area light systems.
+    keywords: [runway]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: RunwayProtectAreaLightSystem
+        id_field: id
+
+  special_activity_airspace:
+    type: collection
+    title: Special Activity Airspaces
+    description: Special activity airspaces.
+    keywords: [airspace]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: SpecialActivityAirspace
+        id_field: id
+
+  visual_glide_slope_indicator:
+    type: collection
+    title: Visual Glide Slope Indicators
+    description: Visual glide slope indicators.
+    keywords: [airport]
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/donlon.gpkg
+        table: VisualGlideSlopeIndicator
+        id_field: id

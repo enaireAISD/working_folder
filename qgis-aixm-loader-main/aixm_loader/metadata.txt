@@ -1,0 +1,25 @@
+[general]
+name=AIXM Loader
+qgisMinimumVersion=3.34
+qgisMaximumVersion=4.99
+description=Load AIXM 5.1 / 5.1.1 / 5.2 data into QGIS with full geometry and attributes.
+about=Imports AIXM 5.x XML (BasicMessage and other feature collections) into a GeoPackage and adds styled layers to the project. Every feature with geometry is shown with its attributes; airspaces are composed from their geometry components (union / subtraction of contributor airspaces, arcs, circles and border-following via GeoBorder xlinks). Several files can be imported together - or added later to the same GeoPackage, e.g. a missing GeoBorder file - so xlinks resolve across files. Feature classes can be selected per import. Timeslices are reduced to the state valid at a chosen date. Gaps and misaligned airspace boundaries are reported as issues on the map.
+version=1.1.3
+author=Vojtěch Beneš
+email=publicvb@gmail.com
+homepage=https://github.com/publicvb/qgis-aixm-loader
+tracker=https://github.com/publicvb/qgis-aixm-loader/issues
+repository=https://github.com/publicvb/qgis-aixm-loader
+changelog=
+    1.1.3 - Security: XML files declaring a DTD or entities are refused (protection against entity expansion attacks); remembered styles are written without SQL strings
+    1.1.2 - Fix: "Show issues" on the message of an earlier import raised a Python error after more files were added to the same GeoPackage
+    1.1.1 - Fix: after hiding or restyling a layer of an import (e.g. unticking an airspace type), all layers of that GeoPackage stopped drawing until reloaded
+    1.1.0 - Import dialog: "Delete previous imports" moves GeoPackages created by the plugin to the recycle bin and removes their layers from the project
+    1.0.0 - First public release: AIXM 5.1 / 5.1.1 / 5.2 import into GeoPackage, airspace composition, additive imports, feature class selection, timeslice date, issue layers, remembered layer styles
+license=GPL-2.0-or-later
+category=Vector
+tags=aixm,aeronautical,aviation,airspace,gml,eaip
+icon=icon.svg
+experimental=False
+deprecated=False
+hasProcessingProvider=no

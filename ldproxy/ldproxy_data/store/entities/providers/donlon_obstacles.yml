@@ -1,0 +1,184 @@
+id: donlon_obstacles
+providerType: FEATURE
+providerSubType: SQL
+connectionInfo:
+  dialect: GPKG
+  database: donlon.gpkg
+nativeCrs:
+  code: 4326
+  forceAxisOrder: LON_LAT
+auto: false
+types:
+  Obstacle:
+    sourcePath: /Obstacle
+    type: OBJECT
+    properties:
+      id:
+        sourcePath: id
+        type: STRING
+        role: ID
+      parts:
+        type: FEATURE_REF_ARRAY
+        valueType: STRING
+        refType: ObstaclePartPoint
+        joinCondition:
+          localProperty: id
+          foreignProperty: isPartOf_obstacle
+      geom:
+        sourcePath: geom
+        type: GEOMETRY
+        role: PRIMARY_GEOMETRY
+        geometryType: POINT
+      identifier:
+        sourcePath: identifier
+        type: STRING
+      name:
+        sourcePath: name
+        type: STRING
+      designator:
+        sourcePath: designator
+        type: STRING
+      length_value:
+        sourcePath: length_value
+        type: STRING
+      length_uom:
+        sourcePath: length_uom
+        type: STRING
+      width_value:
+        sourcePath: width_value
+        type: STRING
+      width_uom:
+        sourcePath: width_uom
+        type: STRING
+      radius_value:
+        sourcePath: radius_value
+        type: STRING
+      radius_uom:
+        sourcePath: radius_uom
+        type: STRING
+      type:
+        sourcePath: type
+        type: STRING
+      isMarkingICAOStandard:
+        sourcePath: isMarkingICAOStandard
+        type: STRING
+      hostedOrganisations:
+        sourcePath: hostedOrganisations
+        type: STRING
+      startEntityLifetime:
+        sourcePath: startEntityLifetime
+        type: STRING
+      endEntityLifetime:
+        sourcePath: endEntityLifetime
+        type: STRING
+      startValidity:
+        sourcePath: startValidity
+        type: STRING
+      endValidity:
+        sourcePath: endValidity
+        type: STRING
+      interpretation:
+        sourcePath: interpretation
+        type: STRING
+      lastRevision:
+        sourcePath: lastRevision
+        type: STRING
+      source:
+        sourcePath: source
+        type: STRING
+  ObstaclePartPoint:
+    sourcePath: /ObstaclePartPoint
+    type: OBJECT
+    properties:
+      id:
+        sourcePath: id
+        type: STRING
+        role: ID
+      geom:
+        sourcePath: geom
+        type: GEOMETRY
+        role: PRIMARY_GEOMETRY
+        geometryType: POINT
+      name:
+        sourcePath: name
+        type: STRING
+      designator:
+        sourcePath: designator
+        type: STRING
+      isPartOf_obstacle:
+        sourcePath: isPartOf_obstacle
+        type: FEATURE_REF
+        valueType: STRING
+        refType: Obstacle
+      height_value:
+        sourcePath: height_value
+        type: STRING
+      height_uom:
+        sourcePath: height_uom
+        type: STRING
+      height_heightReference:
+        sourcePath: height_heightReference
+        type: STRING
+      height_specialHeightValue:
+        sourcePath: height_specialHeightValue
+        type: STRING
+      height_verticalReference:
+        sourcePath: height_verticalReference
+        type: STRING
+      isMobile:
+        sourcePath: isMobile
+        type: STRING
+      markingFirstColour:
+        sourcePath: markingFirstColour
+        type: STRING
+      markingSecondColour:
+        sourcePath: markingSecondColour
+        type: STRING
+      markingPattern:
+        sourcePath: markingPattern
+        type: STRING
+      visibleMaterial:
+        sourcePath: visibleMaterial
+        type: STRING
+      topElevation_value:
+        sourcePath: topElevation_value
+        type: STRING
+      topElevation_uom:
+        sourcePath: topElevation_uom
+        type: STRING
+      verticalExtent_value:
+        sourcePath: verticalExtent_value
+        type: STRING
+      verticalExtent_uom:
+        sourcePath: verticalExtent_uom
+        type: STRING
+      type:
+        sourcePath: type
+        type: STRING
+      lightElement_colour:
+        sourcePath: lightElement_colour
+        type: STRING
+      lightElement_type:
+        sourcePath: lightElement_type
+        type: STRING
+      startEntityLifetime:
+        sourcePath: startEntityLifetime
+        type: STRING
+      endEntityLifetime:
+        sourcePath: endEntityLifetime
+        type: STRING
+      startValidity:
+        sourcePath: startValidity
+        type: STRING
+      endValidity:
+        sourcePath: endValidity
+        type: STRING
+      interpretation:
+        sourcePath: interpretation
+        type: STRING
+      lastRevision:
+        sourcePath: lastRevision
+        type: STRING
+      source:
+        sourcePath: source
+        type: STRING

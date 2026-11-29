@@ -1,0 +1,17 @@
+server:
+  externalUrl: https://gis.fenfer.es/ldproxy
+  
+store:
+  mode: RW
+  sources:
+  # entity yml files live under store/entities/ instead of the default entities/
+  - type: FS
+    content: ENTITIES
+    src: /data/store
+    mode: RW
+  # gpkg files live under store/resources/ instead of the default resources/
+  - type: FS
+    content: RESOURCES
+    src: /data/store/resources
+logging:
+ level: DEBUG

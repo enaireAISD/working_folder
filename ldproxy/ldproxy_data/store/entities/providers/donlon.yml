@@ -1,0 +1,11 @@
+id: donlon
+providerType: FEATURE
+providerSubType: SQL
+connectionInfo:
+  dialect: GPKG
+  # relative to store/resources/features/
+  database: donlon.gpkg
+# let ldproxy derive the CRS and the feature schema (organisations, obstacles,
+# obstacle_parts_point, obstacle_parts_line, obstacle_parts_polygon) from the GeoPackage
+auto: true
+autoPersist: true

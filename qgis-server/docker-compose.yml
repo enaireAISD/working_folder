@@ -1,0 +1,21 @@
+
+services:
+  qgis-server:
+    image: camptocamp/qgis-server:latest
+    container_name: qgis-server
+    ports:
+      - "92:80" # This lets you test via Proxmox_IP:92 if needed
+    volumes:
+      - ./data:/data
+    environment:
+      - QGIS_PROJECT_FILE=/data/donlon_geopackage.qgz
+      # ADD THIS LINE: Tells the landing page catalog where to look for projects
+      - QGIS_SERVER_LANDING_PAGE_PROJECTS_DIRECTORIES=/data
+      - QGIS_SERVER_LOG_LEVEL=0     # 0 = Info / Debug (most verbose)
+      - QGIS_SERVER_LOG_STDERR=1    # Forces QGIS to output logs directly to docker logs
+    networks:
+      - root_default # Joins your existing NGINX network
+
+networks:
+  root_default:
+    external: true # Tells Docker this network already exists; do not recreate it

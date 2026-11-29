@@ -1,0 +1,11 @@
+id: donlon_airspace
+entityStorageVersion: 2
+serviceType: OGC_API
+label: Donlon Airspace API
+provider: donlon_airspace
+apiValidation: NONE
+collections:
+  ATSAirspace:
+    id: ATSAirspace
+    label: ATS Airspace
+    enabled: true

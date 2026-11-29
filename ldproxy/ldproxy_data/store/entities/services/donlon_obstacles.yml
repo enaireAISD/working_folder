@@ -1,0 +1,18 @@
+id: donlon_obstacles
+entityStorageVersion: 2
+serviceType: OGC_API
+label: Donlon Obstacles API
+provider: donlon_obstacles
+linkResolution:
+  enabled: true
+  mode: NESTED  
+apiValidation: NONE
+collections:
+  Obstacle:
+    id: Obstacle
+    label: Obstacles
+    enabled: true
+  ObstaclePartPoint:
+    id: ObstaclePartPoint
+    label: Obstacle Part Points
+    enabled: true

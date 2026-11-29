@@ -1,0 +1,110 @@
+id: donlon_airspace
+providerType: FEATURE
+providerSubType: SQL
+connectionInfo:
+  dialect: GPKG
+  database: donlon.gpkg
+nativeCrs:
+  code: 4326
+  forceAxisOrder: LON_LAT
+auto: false
+types:
+  ATSAirspace:
+    sourcePath: /ATSAirspace
+    type: OBJECT
+    properties:
+      id:
+        sourcePath: id
+        type: STRING
+        role: ID
+      geom:
+        sourcePath: geom
+        type: GEOMETRY
+        role: PRIMARY_GEOMETRY
+        geometryType: POLYGON
+      type:
+        sourcePath: type
+        type: STRING
+      designator:
+        sourcePath: designator
+        type: STRING
+      localType:
+        sourcePath: localType
+        type: STRING
+      name:
+        sourcePath: name
+        type: STRING
+      locationIndicatorICAO:
+        sourcePath: locationIndicatorICAO
+        type: STRING
+      upperLimit:
+        type: OBJECT
+        properties:
+          value:
+            sourcePath: upperLimit_value
+            type: FLOAT
+          uom:
+            sourcePath: upperLimit_uom
+            type: STRING
+            constraints:
+              enum: [CM, FL, FT, IN, KM, M, MI, MM, NM, SM]
+          heightReference:
+            sourcePath: upperLimit_heightReference
+            type: STRING
+            constraints:
+              enum: [HAA, HAL, HAS, HAT]
+          specialHeightValue:
+            sourcePath: upperLimit_specialHeightValue
+            type: STRING
+            constraints:
+              enum: [CEILING, FLOOR, GND, UNL]
+          verticalReference:
+            sourcePath: upperLimit_verticalReference
+            type: STRING
+            constraints:
+              enum: [MSL, SFC, STD, WGS84]
+      lowerLimit:
+        type: OBJECT
+        properties:
+          value:
+            sourcePath: lowerLimit_value
+            type: FLOAT
+          uom:
+            sourcePath: lowerLimit_uom
+            type: STRING
+          heightReference:
+            sourcePath: lowerLimit_heightReference
+            type: STRING
+          specialHeightValue:
+            sourcePath: lowerLimit_specialHeightValue
+            type: STRING
+          verticalReference:
+            sourcePath: lowerLimit_verticalReference
+            type: STRING
+      transitionAltitude:
+        type: OBJECT
+        properties:
+          value:
+            sourcePath: transitionAltitude_value
+            type: FLOAT
+          uom:
+            sourcePath: transitionAltitude_uom
+            type: STRING
+      classification:
+        sourcePath: classification
+        type: STRING
+      applicability:
+        sourcePath: applicability
+        type: STRING
+      satvoiceNumber:
+        sourcePath: satvoiceNumber
+        type: STRING
+      satvoicePurpose:
+        sourcePath: satvoicePurpose
+        type: STRING
+      ATSUnitID:
+        sourcePath: ATSUnitID
+        type: STRING
+      timesheet:
+        sourcePath: timesheet
+        type: STRING

@@ -1,0 +1,31 @@
+services:
+  # ldproxy OGC API Server
+  ldproxy:
+    image: iide/ldproxy:latest
+    container_name: ldproxy
+    restart: always
+    ports:
+      - "93:7080"
+    command: ["-s", "/data", "-l", "DEBUG"]
+    environment:
+      - JAVA_OPTS=-Dstore.path=/data -Dlogging.level.root=DEBUG -Dlogging.level.de.interactive_instruments=TRACE
+    volumes:
+      - ./ldproxy_data:/data
+    networks:
+      - root_default
+
+# ldproxy Web Configuration Editor UI
+  ldproxy-editor:
+    image: ghcr.io/ldproxy/editor:latest
+    container_name: ldproxy_editor
+    restart: always
+    ports:
+      - "94:80"
+    volumes:
+      - ./ldproxy_data:/data
+    networks:
+      - root_default
+
+networks:
+  root_default:
+    external: true # Tells Docker this network already exists; do not recreate it

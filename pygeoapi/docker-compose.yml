@@ -1,0 +1,22 @@
+
+services:
+  pygeoapi:
+    image: geopython/pygeoapi:latest
+    container_name: pygeoapi-server
+    ports:
+      - "91:80"
+    environment:
+      # Sets the external URL path so the JSON responses build correct links
+      - PYGEOAPI_EXTERNAL_URL=https://gis.fenfer.es
+      # Tells pygeoapi where to look for its configuration file inside the container
+      - PYGEOAPI_CONFIG=/data/my_configuration.yml
+    volumes:
+      # Maps your local data folder (with the config and GPKG) into the container
+      - ./data:/data:rw
+    restart: unless-stopped
+    networks:
+      - root_default # Joins your existing NGINX network
+
+networks:
+  root_default:
+    external: true # Tells Docker this network already exists; do not recreate it

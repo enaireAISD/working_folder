@@ -1,0 +1,129 @@
+server:
+  bind: 0.0.0.0:80
+  url: http://192.168.1.7:91
+  mimetype: application/json; charset=UTF-8
+  encoding: utf-8
+  language: en-US
+  cors: true
+  map:
+    url: https://tile.openstreetmap.org/{z}/{x}/{y}.png
+    attribution: '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+  limits:
+    default_items: 10
+    max_items: 500
+
+logging:
+  level: INFO
+
+metadata:
+  identification:
+    title: My Geospatial OGC API
+    description: pygeoapi deployment serving GeoPackage layers with schema support.
+    keywords:
+      - geospatial
+      - OGC API
+    keywords_type: theme
+    # ADD THESE TWO LINES TO FIX THE KEYERROR:
+    terms_of_service: https://creativecommons.org/licenses/by/4.0/
+    url: http://192.168.1.7:91
+  license:
+    name: CC-BY 4.0
+    url: https://creativecommons.org/licenses/by/4.0/
+  provider:
+    name: Organization Name
+    url: http://192.168.1.7:91
+  contact:
+    name: Administrator
+
+# --- THIS IS WHERE YOU ADD YOUR GEOPACKAGE LAYER ---
+resources:
+ 
+
+  organisations:
+    type: collection
+    title: Organisations
+    description: Organisations referenced by obstacles and obstacle parts.
+    keywords:
+      - obstacles
+      - organisations
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/obstacles_v2_flattened.gpkg
+        table: organisations
+        id_field: id
+
+  obstacles:
+    type: collection
+    title: Obstacles
+    description: Obstacle entities (non-geometric summary records).
+    keywords:
+      - obstacles
+    extents:
+      spatial:
+        bbox: [-180, -90, 180, 90]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/obstacles_v2_flattened.gpkg
+        table: obstacles
+        id_field: id
+
+  obstacle_parts_point:
+    type: collection
+    title: Obstacle Parts (Point)
+    description: Point-geometry parts of obstacles.
+    keywords:
+      - obstacles
+      - point
+    extents:
+      spatial:
+        bbox: [-3.7883, 40.3714, -3.4458, 40.4963]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/obstacles_v2_flattened.gpkg
+        table: obstacle_parts_point
+        id_field: id
+
+  obstacle_parts_line:
+    type: collection
+    title: Obstacle Parts (LineString)
+    description: LineString-geometry parts of obstacles.
+    keywords:
+      - obstacles
+      - linestring
+    extents:
+      spatial:
+        bbox: [-3.7, 40.38, -3.5, 40.46]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/obstacles_v2_flattened.gpkg
+        table: obstacle_parts_line
+        id_field: id
+
+  obstacle_parts_polygon:
+    type: collection
+    title: Obstacle Parts (Polygon)
+    description: Polygon-geometry parts of obstacles.
+    keywords:
+      - obstacles
+      - polygon
+    extents:
+      spatial:
+        bbox: [-3.72, 40.29, -3.568, 40.4695]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: /data/obstacles_v2_flattened.gpkg
+        table: obstacle_parts_polygon
+        id_field: id

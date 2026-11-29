@@ -1,0 +1,117 @@
+id: donlon
+entityStorageVersion: 2
+serviceType: OGC_API
+label: Donlon Features API
+provider: donlon
+apiValidation: NONE
+# Collections correspond to the 26 spatial feature tables in donlon.gpkg.
+# Obstacle is an attribute-only collection and has no geometry.
+collections:
+  ATSAirspace:
+    id: ATSAirspace
+    label: ATS Airspace
+    enabled: true
+  ATSUnit:
+    id: ATSUnit
+    label: ATS Units
+    enabled: true
+  AircraftStand:
+    id: AircraftStand
+    label: Aircraft Stands
+    enabled: true
+  ApproachLightingSystem:
+    id: ApproachLightingSystem
+    label: Approach Lighting Systems
+    enabled: true
+  ApronElement:
+    id: ApronElement
+    label: Apron Elements
+    enabled: true
+  ArrestingGearLineString:
+    id: ArrestingGearLineString
+    label: Arresting Gear Lines
+    enabled: true
+  ArrestingGearPolygon:
+    id: ArrestingGearPolygon
+    label: Arresting Gear Polygons
+    enabled: true
+  GuidanceLine:
+    id: GuidanceLine
+    label: Guidance Lines
+    enabled: true
+  GuidanceLineMarking:
+    id: GuidanceLineMarking
+    label: Guidance Line Markings
+    enabled: true
+  LandAndHoldShortOperationsMarking:
+    id: LandAndHoldShortOperationsMarking
+    label: Land and Hold Short Operations Markings
+    enabled: true
+  LightElement:
+    id: LightElement
+    label: Light Elements
+    enabled: true
+  Obstacle:
+    id: Obstacle
+    label: Obstacles
+    enabled: true
+  ObstaclePartLineString:
+    id: ObstaclePartLineString
+    label: Obstacle Part Lines
+    enabled: true
+  ObstaclePartPoint:
+    id: ObstaclePartPoint
+    label: Obstacle Part Points
+    enabled: true
+  ObstaclePartPolygon:
+    id: ObstaclePartPolygon
+    label: Obstacle Part Polygons
+    enabled: true
+  Organisation:
+    id: Organisation
+    label: Organisations
+    enabled: true
+  Runway:
+    id: Runway
+    label: Runways
+    enabled: true
+  RunwayBlastPad:
+    id: RunwayBlastPad
+    label: Runway Blast Pads
+    enabled: true
+  RunwayCentrelinePoint:
+    id: RunwayCentrelinePoint
+    label: Runway Centreline Points
+    enabled: true
+  RunwayDirection:
+    id: RunwayDirection
+    label: Runway Directions
+    enabled: true
+  RunwayDirectionLightSystem:
+    id: RunwayDirectionLightSystem
+    label: Runway Direction Light Systems
+    enabled: true
+  RunwayElement:
+    id: RunwayElement
+    label: Runway Elements
+    enabled: true
+  RunwayMarking:
+    id: RunwayMarking
+    label: Runway Markings
+    enabled: true
+  RunwayProtectArea:
+    id: RunwayProtectArea
+    label: Runway Protect Areas
+    enabled: true
+  RunwayProtectAreaLightSystem:
+    id: RunwayProtectAreaLightSystem
+    label: Runway Protect Area Light Systems
+    enabled: true
+  SpecialActivityAirspace:
+    id: SpecialActivityAirspace
+    label: Special Activity Airspaces
+    enabled: true
+  VisualGlideSlopeIndicator:
+    id: VisualGlideSlopeIndicator
+    label: Visual Glide Slope Indicators
+    enabled: true
