@@ -1,0 +1,42 @@
+{
+	"$id": "https://localhost:8080/agfs/schemas/1.0/obstacles/Organisation",
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Organisations Feature Collection",
+	"description": "GeoJSON definition of a generic Organisation for the Aeronautical Geospatial Feature Service.",
+	"type": "object",
+	"allOf": [
+		{ "$ref": "https://geojson.org/schema/FeatureCollection.json" },
+		{
+			"properties": {
+				"features": {
+					"type": "array",
+					"items": {
+						"allOf": [
+							{ "$ref": "https://geojson.org/schema/Feature.json" },
+							{
+								"type": "object",
+								"title": "Organisation feature",
+								"properties": {
+									"id": {
+										"type": "string",
+										"description": "Globally unique identifier of the organisation. This identifier SHALL be used as target of cross-collection references (x-ogc-role = reference)."
+									},
+									"geometry": { "const": null },
+									"properties": {
+										"type": "object",
+										"properties": {
+											"name": { "type": "string" },
+											"contact": { "type": "string" }
+										},
+										"required": ["name"]
+									}
+								},
+								"required": ["id", "geometry", "properties"]
+							}
+						]
+					}
+				}
+			}
+		}
+	]
+}

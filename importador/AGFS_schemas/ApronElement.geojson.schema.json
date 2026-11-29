@@ -1,0 +1,54 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://localhost:8080/agfs/schemas/1.0/ApronElement",
+    "title": "ApronElement FeatureCollection",
+    "description": "GeoJSON Feature representing an aircraft parking stand with Polygon geometry for the Aeronautical Geospatial Feature Service.",
+    "type": "object",
+    "allOf": [ { "$ref": "https://geojson.org/schema/FeatureCollection.json" } ], 
+    "properties": {
+        "features": {
+            "type": "array",
+            "items": {
+                "allOf": [ { "$ref": "https://geojson.org/schema/Feature.json" } ],
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string", "description": "Globally unique identifier of the feature. This identifier SHALL be used as target of cross-collection references." },
+                    "geometry": { "type": "object", "properties": { "type": { "const": "Polygon" } }                    },
+                    "properties": {
+                        "type": "object",
+                        "properties": {
+                            "type": { "type": "string", "enum": [ "CARGO_LOADING_AREA", "FUEL", "HARDSTAND", "MAINTENANCE", "MILITARY", "NORMAL", "RAMP", "PARKING_STAND_AREA", "PASSENGER_LOADING_AREA", "PENALTY_BOX", "STAIRS", "TAXILANE", "TEMPORARY", "TURNAROUND", "AGRICULTURE", "PARACHUTE_AREA", "SNOW_COLLECTION" ] },
+                            "isJetwayAvailable": { "type": "boolean" },
+                            "fuelSupply_category": { "type": "string", "enum": [ "A", "A1", "A1_PLUS", "ALL", "AVGAS", "AVGAS_LL", "B", "F18", "F34", "F35", "F40", "F44", "JET", "JP1", "JP10", "JP2", "JP3", "JP4", "JP5", "JP6", "JP7", "JP8", "JP8_HIGHER", "JP9", "JPTS", "MOGAS", "OCT100_130", "OCT108_135", "OCT115_145", "OCT73", "OCT80", "OCT80_87", "OCT82UL", "OCT91_98", "RT", "TR0", "TR4", "TS1" ] },
+                            "isGroundPowerAvailable": { "type": "boolean" },
+                            "isTowingAvailable": { "type": "boolean" },
+                            "associatedTerminal_designator": { "type": "string" },
+                            "surfaceProperties_composition": { "type": "string", "enum": [ "ASPHALT_AND_GRASS", "ASPHALT", "BITUMINOUS_MIX", "BRICK", "CLAY", "CONC", "CONCRETE_AND_ASPHALT", "CONCRETE_AND_GRASS", "CORAL", "EARTH", "GRASS", "GRAVEL", "ICE", "LATERITE", "MACADAM", "MATS", "MEMBRANE", "METAL", "NON_BITUMINOUS_MIX", "PIERCED_STEEL_PLANKING", "SAND", "SNOW", "STONE", "WATER", "WOOD", "ASPHALT_AND_EARTH", "ASPHALT_AND_GRAVEL", "CONCRETE_AND_EARTH", "CONCRETE_AND_GRAVEL", "GRASS_AND_EARTH", "GRASS_AND_GRAVEL" ] },
+                            "forbiddenAircraft": { "type": "string" },
+                            "surfaceProperties_classPCN": { "type": "number" },
+                            "surfaceProperties_classPCR": { "type": "number" },
+                            "maxTyrePressurePCN": { "type": "string", "enum": [ "W", "X", "Y", "Z" ] },
+                            "classLCN": { "type": "number" },
+                            "pavementSubgradePCN": { "type": "string", "enum": [ "A", "B", "C", "D" ] },
+                            "pavementTypePCN": { "type": "string", "enum": [ "FLEXIBLE", "RIGID" ] },
+                            "preparation": { "type": "string", "enum": [ "AFSC", "COMPACTED", "GRADED", "GROOVED", "NATURAL", "NON_GROOVED", "OILED", "PAVED", "PFC", "RFSC", "ROLLED", "WIRE_COMB" ] },
+                            "surfaceCondition": { "type": "string", "enum": [ "DEFORMED", "FAIR", "GOOD", "POOR", "UNSAFE", "EXCELLENT", "FAILED" ] },            
+                            "weight": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "G", "KG", "LBM", "MTON", "STON" ] } }, "required": ["value", "uom"] },
+                            "length": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "width": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "elevation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "horizontalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "verticalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "geoidUndulation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "verticalDatum": { "type": "string", "enum": [ "AHD", "EGM_96", "NAVD88" ] },
+                            "evaluationMethodPCN": { "type": "string", "enum": [ "ACFT", "TECH" ] },
+                            "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
+                            "operationalStatus": { "type": "string", "enum": [ "CLOSED", "LIMITED", "NORMAL" ] },
+                            "associatedApron_identifier": { "type": "string" }
+                        }
+                    }                    
+                }
+            }           
+        }
+    }
+}

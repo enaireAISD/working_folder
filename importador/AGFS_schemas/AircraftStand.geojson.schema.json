@@ -1,0 +1,56 @@
+{
+    "$id": "https://localhost:8080/agfs/schemas/1.0/AircraftStand",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "AircraftStand FeatureCollection",
+   	"description": "GeoJSON Feature representing an aircraft stand location with Point geometry for the Aeronautical Geospatial Feature Service.",
+    "type": "object",
+    "allOf": [ { "$ref": "https://geojson.org/schema/FeatureCollection.json" } ],
+    "properties": {
+        "features": {
+            "type": "array",
+            "items": {
+                "allOf": [ { "$ref": "https://geojson.org/schema/Feature.json" } ],
+                "title": "AircraftStand feature",
+                "properties": {
+                    "geometry": { "type": "object", "properties": { "type": { "const": "Point" } } },
+                    "id": { "type": "string", "description": "Globally unique identifier of the feature. This identifier SHALL be used as target of cross-collection references." },
+                    "properties": {
+                        "type": "object",
+                        "properties": {
+                            "designator": { "type": "string" },
+                            "feasibleAircraft_icaoIdentifier": { "type": "string" },
+                            "visualDockingSystem": { "type": "string", "enum": [ "A_VDGS", "AGNIS ", "AGNIS_PAPA", "AGNIS_STOP ", "APIS", "PAPA", "SAFE_DOC", "SAFE_GATE" ]  },
+                            "standMarking": { "type": "string" },
+                            "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
+                            "elevation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "geoidUndulation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "horizontalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "type": { "type": "string", "enum": [ "ANG_NI", "ANG_NO", "ISOL", "NI", "PARALLEL", "RMT" ] },
+                            "verticalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "verticalDatum": { "type": "string", "enum": [ "AHD", "EGM_96", "NAVD88" ] },
+                            "apronLocation": {
+                                "type": "object",
+                                "description": "The aircraft stand location on an apron element.",
+                                "properties": {
+                                    "location": {
+                                        "title": "ApronLocation",
+                                        "x-ogc-role": "reference",
+                                        "x-ogc-collectionId": "ApronLocation",
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "startValidity": { "type": "string", "format": "date-time" },
+                            "endValidity": { "type": "string", "format": "date-time" },
+                            "startEntityLifetime": { "type": "string", "format": "date-time" },
+                            "endEntityLifetime": { "type": "string", "format": "date-time" },
+                            "interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
+                            "lastRevision": { "type": "string", "format": "date-time" },
+                            "source": { "type": "string" }                            
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "$id": "https://localhost:8080/agfs/schemas/1.0/obstacles/ObstaclePartPolygonCollection",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ObstaclePartPolygon Feature Collection",
+  "description": "GeoJSON FeatureCollection for obstacle parts with Polygon geometry for the Aeronautical Geospatial Feature Service.",
+  "type": "object",
+  "allOf": [
+    { "$ref": "https://geojson.org/schema/FeatureCollection.json" },
+    {
+      "properties": {
+        "features": {
+          "type": "array",
+          "items": { "$ref": "https://localhost:8080/agfs/schemas/1.0/obstacles/ObstaclePartPolygon.schema.json" }
+        }
+      },
+      "required": ["features"]
+    }
+  ]
+}

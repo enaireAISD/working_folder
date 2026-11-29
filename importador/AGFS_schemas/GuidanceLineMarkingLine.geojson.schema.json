@@ -1,0 +1,42 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://localhost:8080/agfs/schemas/1.0/GuidanceLineMarking",
+    "title": "GuidanceLineMarking FeatureCollection",
+    "description": "GeoJSON Feature representing a guidance line marking with LineString geometry for the Aeronautical Geospatial Feature Service.",
+    "type": "object",
+    "allOf": [ { "$ref": "https://geojson.org/schema/FeatureCollection.json" } ],
+    "properties": {
+        "features": {
+            "type": "array",
+            "items": {
+                "allOf": [ { "$ref": "https://geojson.org/schema/Feature.json" } ],
+                "title": "GuidanceLineMarking feature",
+                "properties": {
+                    "geometry": { "type": "object", "properties": { "type": { "const": "LineString" } } },
+                    "id": { "type": "string", "description": "Globally unique identifier of the feature. This identifier SHALL be used as target of cross-collection references." },
+                    "properties": {
+                        "type": "object",
+                        "properties": {
+                            "guidanceLineMarking_colour": { "type": "string", "enum": [ "AMBER", "BLACK", "BLUE", "BROWN", "GREEN", "GREY", "LIGHT_GREY", "MAGENTA", "ORANGE", "PINK", "PURPLE", "RED", "VIOLET", "WHITE", "YELLOW" ] },
+                            "guidanceLineMarking_style": { "type": "string", "enum": [ "DASHED", "DOTTED", "SOLID" ] },
+                            "elevation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
+                            "geoidUndulation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "horizontalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "markedGuidanceLine": { "type": "string" },
+                            "verticalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "verticalDatum": { "type": "string", "enum": [ "AHD", "EGM_96", "NAVD88" ] },
+                            "startValidity": { "type": "string", "format": "date-time" },
+                            "endValidity": { "type": "string", "format": "date-time" },
+                            "startEntityLifetime": { "type": "string", "format": "date-time" },
+                            "endEntityLifetime": { "type": "string", "format": "date-time" },
+                            "interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
+                            "lastRevision": { "type": "string", "format": "date-time" },
+                            "source": { "type": "string" }                            
+                        } 
+                    }
+                }
+            }
+        }
+    }
+}

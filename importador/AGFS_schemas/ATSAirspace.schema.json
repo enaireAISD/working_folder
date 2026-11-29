@@ -1,0 +1,74 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://localhost:8080/agfs/schemas/1.0/ATSAirspace",
+    "title": "ATSAirspace FeatureCollection",
+    "description": "A defined three dimensional region of space relevant to air traffic.",
+    "type": "object",
+    "allOf": [ { "$ref": "https://geojson.org/schema/FeatureCollection.json" } ],
+    "properties": {
+        "features": {
+            "type": "array",
+            "items": {
+                "allOf": [ { "$ref": "https://geojson.org/schema/Feature.json" } ],
+                "title": "ATSAirspace feature",
+                "properties": {
+                    "id": { "type": "string", "description": "Globally unique identifier of the feature. This identifier SHALL be used as target of cross-collection references." },
+                    "geometry": { "type": "object", "properties": { "type": { "const": "Polygon" } } },
+                    "properties": {
+                        "type": "object",
+                        "properties": {
+                            "type": { "type": "string", "enum": [ "FIR", "A", "ADV", "AIR_TRAFFIC_CONTROLLED_AIRSPACE", "APPROACH_CONTROL_AIRSPACE", "AREA", "AREA_OF_INTEREST", "AREA_OF_PROTECTION", "AREA_OF_RESPONSIBILITY", "ASR", "ATZ", "ATZ_P", "AUA", "AUAG", "AWY", "CBA", "CDA", "CENTER_AIRSPACE", "CLASS", "CLUS", "CRSA", "CS", "CTA", "CTA_P", "CTR", "CTR_P", "ENROUTE", "ERSA", "ES", "FIR_P", "HTZ", "IFPZ", "LTO", "MTR", "NAS", "NAS_P", "NO_FIR", "OCA", "OCA_P", "OTA", "PART", "PCA", "POLITICAL", "PROTECTED", "RAS", "RCA", "SECTOR", "SECTOR_C", "TMA", "TMA_P", "TOWER_AIRSPACE", "UADV", "UIR", "UIR_P", "UTA", "UTA_P", "W" ] },
+                            "designator": { "type": "string" },
+                            "localType": { "type": "string" },
+                            "name": { "type": "string" },
+                            "locationIndicatorICAO": { "type": "string" },
+                            "upperLimit": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] }, "specialHeightValue": { "type": "string", "enum": [ "CEILING", "FLOOR", "GND", "UNL" ] }, "verticalReference": { "type": "string", "enum": [ "MSL", "SFC", "STD", "WGS84" ] } } },
+                            "lowerLimit": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] }, "specialHeightValue": { "type": "string", "enum": [ "CEILING", "FLOOR", "GND", "UNL" ] }, "verticalReference": { "type": "string", "enum": [ "MSL", "SFC", "STD", "WGS84" ] } } },
+                            "transitionAltitude": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } } },
+                            "classification": { "type": "string", "enum": [ "A", "B", "C", "D", "E", "F", "G" ] },
+                            "applicability": { "type": "string" },
+                            "satvoiceNumber": { "type": "string" },
+                            "satvoicePurpose": { "type": "string" },
+                            "ATSUnit": {
+                                "title": "ATS Unit responsible for the airspace",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "ATSUnit",
+                                "type": "string"
+                            },
+                            "startValidity": { "type": "string", "format": "date-time" },
+                            "endValidity": { "type": "string", "format": "date-time" },
+                            "startEntityLifetime": { "type": "string", "format": "date-time" },
+                            "endEntityLifetime": { "type": "string", "format": "date-time" },
+                            "interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
+                            "lastRevision": { "type": "string", "format": "date-time" },
+                            "source": { "type": "string" },                            
+                            "timesheet": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "day": { "type": "string" },
+                                        "daylightSavingAdjust": { "type": "boolean" },
+                                        "dayTil": { "type": "string" },
+                                        "endDate": { "type": "string", "format": "date" },
+                                        "endEvent": { "type": "string" },
+                                        "endEventInterpretation": { "type": "string" },
+                                        "endTime": { "type": "string" },
+                                        "endTimeRelativeEvent": { "type": "string" },
+                                        "isExcluded": { "type": "boolean" },
+                                        "startDate": { "type": "string", "format": "date" },
+                                        "startEvent": { "type": "string" },
+                                        "startEventInterpretation": { "type": "string" },
+                                        "startTime": { "type": "string" },
+                                        "startTimeRelativeEvent": { "type": "string" },
+                                        "timeReference": { "type": "string" }
+                                    }
+                                }   
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

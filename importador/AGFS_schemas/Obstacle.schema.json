@@ -1,0 +1,74 @@
+{
+	"$id": "https://localhost:8080/agfs/schemas/1.0/obstacles/Obstacle",
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Obstacle Feature Collection",
+	"description": "GeoJSON definition of a generic obstacle for the Aeronautical Geospatial Feature Service. It might be composed of one or more obstacle parts with different geometries",
+	"type": "object",
+	"allOf": [
+		{ "$ref": "https://geojson.org/schema/FeatureCollection.json" },
+		{
+			"properties": {
+				"features": {
+					"type": "array",
+					"items": {
+						"allOf": [
+							{ "$ref": "https://geojson.org/schema/Feature.json" },
+							{
+								"type": "object",
+								"title": "Obstacle feature",
+								"properties": {
+									"id": {
+										"type": "string",
+										"description": "Globally unique identifier of the obstacle feature. This identifier SHALL be used as target of cross-collection references (x-ogc-role = reference)."
+									},
+									"geometry": { "const": null },
+									"properties": {
+										"type": "object",
+										"properties": {
+											"identifier": { "type": "string" },
+											"name": { "type": "string" },
+											"designator": { "type": "string" },
+											"length": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "NM", "KM", "M", "FT", "MI", "CM" ] } }, "required": [ "value", "uom" ] },
+											"width": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "NM", "KM", "M", "FT", "MI", "CM" ] } }, "required": [ "value", "uom" ] },
+											"radius": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "NM", "KM", "M", "FT", "MI", "CM" ] } }, "required": [ "value", "uom" ] },
+											"type": { "type": "string", "enum": [ "AG_EQUIP", "AIRPORT_BEACON", "ANTENNA", "ARCH", "BLASTFENCE", "BRIDGE", "BUILDING", "BUSH", "CABLE_CAR", "CABLE_RAILWAY", "CATENARY", "COMPRESSED_AIR_SYSTEM", "CONTROL_MONITORING_SYSTEM", "CONTROL_TOWER", "COOLING_TOWER", "CRANE", "DAM", "DOME", "EARTHERN_WORKS", "ELECTRICAL_EXIT_LIGHT", "ELECTRICAL_SYSTEM", "ELEVATOR", "FENCE", "FIXED_BASE_OPERATOR", "FOREST", "FUEL_SYSTEM", "GATE", "GENERAL_UTILITY", "GRAIN_ELEVATOR", "HANGAR", "HEAT_COOL_SYSTEM", "INDUSTRIAL_SYSTEM", "LIGHT_STANCHION", "LIGHTHOUSE", "MONUMENT", "NATURAL_GAS_SYSTEM", "NATURAL_HIGHPOINT", "NAVAID", "NUCLEAR_REACTOR", "POLE", "POWER_PLANT", "POWERLINE_PYLON", "REFINERY", "RIG", "SALTWATER_SYSTEM", "SIGN", "SPIRE", "STACK", "STADIUM", "STORM_SYSTEM", "TANK", "TERMINAL", "TETHERED_BALLOON", "TOWER", "TRAMWAY", "TRANSMISSION_LINE", "TRANSMISSION_LINE_TOWER", "TREE", "URBAN", "VEGETATION", "WALL", "WASTEWATER_SYSTEM", "WATER_SYSTEM", "WATER_TOWER", "WINDMILL", "WINDMILL_FARMS", "WINDSOCK" ] },
+											"isMarkingICAOStandard": { "type": "boolean" },
+											"hostedOrganisations": {
+												"type": "array",
+												"title": "Hosted organisations",
+												"description": "List of legal entities that are located or are responsible for a vertical structure",
+												"items": {
+													"type": "object",
+													"properties": {
+														"hostedOrganisation": {
+															"title": "Hosted organisation",
+															"description": "Legal entities that are located or are responsible for a vertical structure",
+															"x-ogc-role": "reference",
+															"x-ogc-collectionId": "organisations",
+															"type": "string"
+														}
+													},
+													"required": [
+														"hostedOrganisation"
+													]
+												}
+											},
+											"startEntityLifetime": { "type": "string", "format": "date-time" },
+											"endEntityLifetime": { "type": "string", "format": "date-time" },
+											"startValidity": { "type": "string", "format": "date-time" },
+											"endValidity": { "type": "string", "format": "date-time" },
+											"interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
+											"lastRevision": { "type": "string", "format": "date-time" },
+											"source": { "type": "string" }
+										}
+									}
+								},
+								"required": [ "id" ]
+							}
+						]
+					}
+				}
+			}
+		}
+	]
+}
