@@ -8,8 +8,31 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from shapely.geometry import LineString, Point, Polygon
+from shapely import make_valid
 from shapely import wkb
+from shapely.geometry import (
+    GeometryCollection,
+    LineString,
+    MultiLineString,
+    MultiPoint,
+    MultiPolygon,
+    Point,
+    Polygon,
+)
+
+QGIS_AIXM_ROOT = Path(__file__).resolve().parent.parent / "qgis-aixm-loader-main"
+if QGIS_AIXM_ROOT.is_dir():
+    sys.path.insert(0, str(QGIS_AIXM_ROOT))
+
+try:
+    from aixm_loader.core.dataset import AixmDataset, iter_geometries
+    from aixm_loader.core.geometry import Geom, is_geometry
+    from aixm_loader.core.model import AixmObject, Ref, as_list
+except ImportError as exc:
+    raise ImportError(
+        "The AIXM geometry parser is missing. Expected qgis-aixm-loader-main "
+        "beside the importador directory."
+    ) from exc
 
 
 ROOT = Path(__file__).parent
@@ -674,43 +697,263 @@ def feature_identifier(feature: ET.Element) -> str | None:
     return identifier or feature.attrib.get(f"{{{GML}}}id")
 
 
-def coordinates(feature: ET.Element) -> list[tuple[float, float]]:
-    result: list[tuple[float, float]] = []
-    for element in feature.iter(f"{{{GML}}}pos"):
-        values = (element.text or "").split()
-        if len(values) >= 2:
-            result.append((float(values[1]), float(values[0])))
-    for element in feature.iter(f"{{{GML}}}posList"):
-        values = (element.text or "").split()
-        result.extend(
-            (float(values[index + 1]), float(values[index]))
-            for index in range(0, len(values) - 1, 2)
-        )
-    return result
+class AixmGeometryIndex:
+    """Resolve geometry properties with UUID/GML references across AIXM files."""
 
+    def __init__(self, xml_paths: Path | list[Path]) -> None:
+        paths = [xml_paths] if isinstance(xml_paths, Path) else list(xml_paths)
+        self.dataset = AixmDataset()
+        self.dataset.load([str(path) for path in paths])
+        self.dataset.snapshot()
+        self.warnings: list[str] = []
+        self.geo_border_refs: dict[str, int] = {}
+        self._airspace_cache: dict[str, object | None] = {}
+        self._airspace_active: set[str] = set()
+        self._track_curve_lookups()
 
-def make_geometry(feature: ET.Element, geometry_type: str | None):
-    coords = coordinates(feature)
-    if not coords or not geometry_type:
+    def _track_curve_lookups(self) -> None:
+        """Count xlinked GeoBorder curves actually used while resolving geometry."""
+        resolver = self.dataset.resolver
+        original = resolver.curve_lookup
+
+        def curve_lookup(ref):
+            coords = original(ref)
+            state = self.dataset.state(ref)
+            if coords and state is not None and state.type == "GeoBorder":
+                self.geo_border_refs[ref.href] = self.geo_border_refs.get(ref.href, 0) + 1
+            return coords
+
+        resolver.curve_lookup = curve_lookup
+
+    def state_for(self, feature: ET.Element):
+        """Feature state used for an AIXM feature element."""
+        for candidate in (feature_identifier(feature), feature.attrib.get(f"{{{GML}}}id")):
+            if candidate:
+                key = reference_value(candidate).removeprefix("uuid.").lower()
+                state = self.dataset.states.get(key)
+                if state is not None:
+                    return state
         return None
-    geometry_type = geometry_type.upper()
-    if geometry_type == "GEOMETRY":
-        names = {local_name(element.tag) for element in feature.iter()}
-        if "Point" in names or "ElevatedPoint" in names:
-            geometry_type = "POINT"
-        elif "Polygon" in names or "Surface" in names or "ElevatedSurface" in names:
-            geometry_type = "POLYGON"
-        elif "Curve" in names or "LineString" in names or "ElevatedCurve" in names:
-            geometry_type = "LINESTRING"
-    if geometry_type == "POINT":
-        return Point(coords[0])
-    if geometry_type in {"LINESTRING", "MULTILINESTRING"} and len(coords) >= 2:
-        return LineString(coords)
-    if geometry_type in {"POLYGON", "MULTIPOLYGON"} and len(coords) >= 3:
-        if coords[0] != coords[-1]:
-            coords.append(coords[0])
-        return Polygon(coords)
+
+    def _warn(self, feature: ET.Element, issues) -> None:
+        identifier = feature_identifier(feature) or feature.attrib.get(f"{{{GML}}}id")
+        identifier = identifier or local_name(feature.tag)
+        for issue in issues:
+            message = f"{identifier}: {issue}"
+            if message not in self.warnings:
+                self.warnings.append(message)
+
+    @staticmethod
+    def _geometry_ids(element: ET.Element) -> set[str]:
+        return {
+            candidate.attrib[f"{{{GML}}}id"]
+            for candidate in element.iter()
+            if is_geometry(candidate) and f"{{{GML}}}id" in candidate.attrib
+        }
+
+    def geometry(self, feature: ET.Element, geometry_type: str | None, owner_state=None):
+        """Build the geometry of ``feature`` from the parsed AIXM state.
+
+        ``owner_state`` is supplied for nested elements (VerticalStructurePart,
+        LightElement, ...) which are not AIXM features themselves but carry a
+        geometry property of the enclosing feature.
+        """
+        if not geometry_type:
+            return None
+        state = owner_state if owner_state is not None else self.state_for(feature)
+        if state is None:
+            self._warn(feature, ["AIXM geometry state could not be resolved"])
+            return None
+        if state.type == "Airspace":
+            shape = self._airspace_geometry(state.uuid)
+        else:
+            shapes = []
+            geometry_ids = self._geometry_ids(feature)
+            for _, geom, _ in iter_geometries(state.props):
+                if geometry_ids and geom.gml_id not in geometry_ids:
+                    continue
+                resolved = self.dataset.resolver.resolve(geom)
+                self._warn(feature, resolved.issues)
+                converted = resolved_geometry(resolved)
+                if converted is not None and not converted.is_empty:
+                    shapes.append(converted)
+            shape = combine_geometries(shapes)
+        return geometry_for_column(shape, geometry_type)
+
+    def _airspace_geometry(self, uuid: str):
+        if uuid in self._airspace_cache:
+            return self._airspace_cache[uuid]
+        state = self.dataset.states.get(uuid)
+        if state is None:
+            return None
+        if uuid in self._airspace_active:
+            return None
+        self._airspace_active.add(uuid)
+        result = None
+        try:
+            components = [
+                component
+                for component in as_list(state.props.get("geometryComponent"))
+                if isinstance(component, AixmObject)
+            ]
+            components.sort(key=lambda component: sequence_number(component))
+            for component in components:
+                props = component.props
+                volume = props.get("theAirspaceVolume")
+                if not isinstance(volume, AixmObject):
+                    continue
+                operation = props.get("operation") if isinstance(props.get("operation"), str) else "BASE"
+                shape = self._volume_geometry(volume, state)
+                if shape is None or shape.is_empty:
+                    continue
+                if result is None:
+                    result = shape
+                elif operation in {"BASE", "UNION"}:
+                    result = result.union(shape)
+                elif operation in {"SUBTR", "SUBTRACT"}:
+                    result = result.difference(shape)
+                elif operation in {"INTERS", "INTERSECT"}:
+                    result = result.intersection(shape)
+                else:
+                    self.warnings.append(f"{uuid}: unsupported airspace operation {operation}")
+                result = make_valid(result)
+                result = polygonal_only(result)
+        finally:
+            self._airspace_active.discard(uuid)
+        self._airspace_cache[uuid] = result
+        return result
+
+    def _volume_geometry(self, volume: AixmObject, owner_state):
+        projection = volume.props.get("horizontalProjection")
+        if isinstance(projection, Geom):
+            resolved = self.dataset.resolver.resolve(projection)
+            self._warn_state(owner_state, resolved.issues)
+            return polygonal_only(resolved_geometry(resolved))
+        if isinstance(projection, Ref):
+            self._warn_state(owner_state, [f"unresolved surface {projection.href}"])
+            return None
+        dependency = volume.props.get("contributorAirspace")
+        if not isinstance(dependency, AixmObject):
+            return None
+        reference = dependency.props.get("theAirspace")
+        if isinstance(reference, Ref) and reference.kind == "uuid":
+            return self._airspace_geometry(reference.key)
+        return None
+
+    def _warn_state(self, state, issues) -> None:
+        for issue in issues:
+            message = f"{state.uuid}: {issue}"
+            if message not in self.warnings:
+                self.warnings.append(message)
+
+
+def sequence_number(component: AixmObject) -> int:
+    try:
+        return int(component.props.get("operationSequence"))
+    except (TypeError, ValueError):
+        return 0
+
+
+def resolved_geometry(resolved):
+    if resolved.kind == "point":
+        points = [Point(point) for point in resolved.points]
+        return points[0] if len(points) == 1 else MultiPoint(points) if points else None
+    if resolved.kind == "line":
+        lines = [LineString(line) for line in resolved.lines if len(line) >= 2]
+        return lines[0] if len(lines) == 1 else MultiLineString(lines) if lines else None
+    polygons = [
+        Polygon(poly[0], poly[1:]) for poly in resolved.polygons if len(poly) and len(poly[0]) >= 4
+    ]
+    return polygons[0] if len(polygons) == 1 else MultiPolygon(polygons) if polygons else None
+
+
+def combine_geometries(shapes):
+    """Combine same-family shapes into a multi-geometry, keep mixed ones as-is."""
+    shapes = [shape for shape in shapes if shape is not None and not shape.is_empty]
+    if not shapes:
+        return None
+    if len(shapes) == 1:
+        return shapes[0]
+    kinds = {shape.geom_type for shape in shapes}
+    if kinds <= {"Point", "MultiPoint"}:
+        return MultiPoint([point for shape in shapes for point in shape_to_points(shape)])
+    if kinds <= {"LineString", "MultiLineString"}:
+        return MultiLineString(
+            [line for shape in shapes for line in (
+                shape.geoms if shape.geom_type == "MultiLineString" else [shape]
+            )]
+        )
+    if kinds <= {"Polygon", "MultiPolygon"}:
+        return MultiPolygon(
+            [polygon for shape in shapes for polygon in (
+                shape.geoms if shape.geom_type == "MultiPolygon" else [shape]
+            )]
+        )
+    return GeometryCollection(shapes)
+
+
+def shape_to_points(shape):
+    return list(shape.geoms) if shape.geom_type == "MultiPoint" else [shape]
+
+
+def polygonal_only(shape):
+    """Repair and keep only polygonal parts of a resolved geometry."""
+    if shape is None or shape.is_empty:
+        return shape
+    if not shape.is_valid:
+        shape = make_valid(shape)
+    if shape.geom_type in {"Polygon", "MultiPolygon"}:
+        return shape
+    if hasattr(shape, "geoms"):
+        polygons = [item for item in shape.geoms if item.geom_type in {"Polygon", "MultiPolygon"}]
+        return combine_geometries(polygons)
     return None
+
+
+def geometry_for_column(shape, geometry_type: str):
+    if shape is None or shape.is_empty:
+        return None
+    expected = geometry_type.upper()
+    if expected in {"POINT", "MULTIPOINT"}:
+        return point_only(shape)
+    if expected in {"LINESTRING", "MULTILINESTRING"}:
+        return line_only(shape)
+    if expected in {"POLYGON", "MULTIPOLYGON"}:
+        return polygonal_only(shape)
+    return shape
+
+
+def point_only(shape):
+    points = collect_geometry_type(shape, {"Point"})
+    return combine_geometries(points)
+
+
+def line_only(shape):
+    lines = collect_geometry_type(shape, {"LineString"})
+    return combine_geometries(lines)
+
+
+def collect_geometry_type(shape, names: set[str]) -> list:
+    if shape.geom_type in names:
+        return [shape]
+    if hasattr(shape, "geoms"):
+        return [
+            item
+            for child in shape.geoms
+            for item in collect_geometry_type(child, names)
+        ]
+    return []
+
+
+def make_geometry(
+    feature: ET.Element,
+    geometry_type: str | None,
+    geometry_index: AixmGeometryIndex | None = None,
+    owner_state=None,
+):
+    if geometry_index is None or not geometry_type:
+        return None
+    return geometry_index.geometry(feature, geometry_type, owner_state)
 
 
 def table_columns(connection: sqlite3.Connection, table: str) -> set[str]:
@@ -794,23 +1037,28 @@ def write_row(
     geometries: dict[str, tuple[str, str, int]],
 ) -> None:
     columns = table_columns(connection, table)
+    old_fid = connection.execute(
+        f'SELECT fid FROM "{table}" WHERE id = ?', (values["id"],)
+    ).fetchone()
     connection.execute(f'DELETE FROM "{table}" WHERE id = ?', (values["id"],))
+    rtree_table = None
     if table in geometries:
         geometry_column, _, srs_id = geometries[table]
+        rtree_table = f"rtree_{table}_{geometry_column}"
+        if old_fid is not None:
+            connection.execute(f'DELETE FROM "{rtree_table}" WHERE id = ?', (old_fid[0],))
         row = {column: values.get(column) for column in columns if column not in {"fid", geometry_column}}
         row[geometry_column] = None
         feature_id = None
         if geometry is not None:
-            rtree_table = f"rtree_{table}_{geometry_column}"
             feature_id = connection.execute(
                 f'SELECT COALESCE(MAX(fid), 0) + 1 FROM "{table}"'
             ).fetchone()[0]
-            connection.execute(f'DELETE FROM "{rtree_table}" WHERE id = ?', (feature_id,))
             row[geometry_column] = (
                 b"GP"
-                + bytes((0, 1))
+                + bytes((0, 1))  # version 1, little endian, no embedded envelope
                 + int(srs_id).to_bytes(4, "little", signed=True)
-                + wkb.dumps(geometry, hex=False)
+                + wkb.dumps(geometry, hex=False, byte_order=1)
             )
             minimum_x, minimum_y, maximum_x, maximum_y = geometry.bounds
             row["fid"] = feature_id
@@ -846,9 +1094,13 @@ def target_table(
 ) -> str | None:
     if feature_type == "Airspace":
         type_code = airspace_type_code(feature) if feature is not None else None
+        # AIXM local types use "OTHER:<local type>" (e.g. OTHER:MOA). They are
+        # not ATS airspaces; keep them with the special activity airspaces so
+        # their geometry is imported too.
+        local_type = type_code.split(":", 1)[0] if type_code else None
         if type_code in STANDARD_AIRSPACE_TYPES:
             table = "ATSAirspace"
-        elif type_code in SPECIAL_ACTIVITY_AIRSPACE_TYPES:
+        elif type_code in SPECIAL_ACTIVITY_AIRSPACE_TYPES or local_type == "OTHER":
             table = "SpecialActivityAirspace"
         else:
             return None
@@ -864,6 +1116,8 @@ def import_feature(
     available: set[str],
     geometries: dict[str, tuple[str, str]],
     field_report: dict[str, dict[str, str | None]] | None = None,
+    geometry_index: AixmGeometryIndex | None = None,
+    owner_state=None,
 ) -> str | None:
     feature_type = local_name(feature.tag)
     table = target_table(feature_type, available, feature)
@@ -908,7 +1162,9 @@ def import_feature(
         )
     values = {key: value for key, value in values.items() if key in table_columns(connection, table)}
     values["id"] = feature_id
-    geometry = make_geometry(feature, geometries.get(table, ("", "", 0))[1])
+    geometry = make_geometry(
+        feature, geometries.get(table, ("", "", 0))[1], geometry_index, owner_state
+    )
     write_row(connection, gpkg, table, values, geometry, geometries)
     return table
 
@@ -921,6 +1177,8 @@ def import_nested_light_elements(
     available: set[str],
     geometries: dict[str, tuple[str, str, int]],
     field_report: dict[str, str | None],
+    geometry_index: AixmGeometryIndex | None = None,
+    owner_state=None,
 ) -> int:
     if "LightElement" not in available:
         return 0
@@ -961,7 +1219,9 @@ def import_nested_light_elements(
         }
         values["id"] = light_id
         values["lightSystemID"] = parent_id
-        geometry = make_geometry(light_element, geometries["LightElement"][1])
+        geometry = make_geometry(
+            light_element, geometries["LightElement"][1], geometry_index, owner_state
+        )
         if geometry is None:
             continue
         write_row(connection, gpkg, "LightElement", values, geometry, geometries)
@@ -972,6 +1232,16 @@ def import_nested_light_elements(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xml", type=Path, default=DEFAULT_XML)
+    parser.add_argument(
+        "--reference-xml",
+        type=Path,
+        action="append",
+        default=[],
+        help=(
+            "Additional AIXM file used only to resolve xlinks (e.g. a separate "
+            "GeoBorder dataset). May be repeated."
+        ),
+    )
     parser.add_argument(
         "--template",
         type=Path,
@@ -986,6 +1256,11 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    reference_paths = [path.resolve() for path in args.reference_xml]
+    for path in reference_paths:
+        if not path.is_file():
+            parser.error(f"Reference AIXM file not found: {path}")
+
     template = args.template.resolve()
     output = args.gpkg.resolve()
     if template == output:
@@ -996,6 +1271,7 @@ def main() -> None:
     shutil.copy2(template, output)
 
     tree = ET.parse(args.xml)
+    geometry_index = AixmGeometryIndex([args.xml, *reference_paths])
     imported: dict[str, int] = {}
     skipped: dict[str, int] = {}
     field_reports: dict[tuple[str, str], dict[str, dict[str, str | None]]] = {}
@@ -1014,6 +1290,7 @@ def main() -> None:
             if table is None:
                 skipped[feature_type] = skipped.get(feature_type, 0) + 1
                 continue
+            owner_state = geometry_index.state_for(feature)
             feature_report = field_reports.setdefault((feature_type, table), {})
             imported_table = import_feature(
                 connection,
@@ -1022,6 +1299,8 @@ def main() -> None:
                 available,
                 geometries,
                 feature_report,
+                geometry_index,
+                owner_state,
             )
             if imported_table is None:
                 skipped[feature_type] = skipped.get(feature_type, 0) + 1
@@ -1041,6 +1320,8 @@ def main() -> None:
                 available,
                 geometries,
                 light_report,
+                geometry_index,
+                owner_state,
             )
             if light_count:
                 imported["LightElement"] = imported.get("LightElement", 0) + light_count
@@ -1079,7 +1360,9 @@ def main() -> None:
                         if key in table_columns(connection, table)
                     }
                     values.update({"id": part_id, "isPartOf_obstacle": obstacle_id})
-                    geometry = make_geometry(part, geometries[table][1])
+                    geometry = make_geometry(
+                        part, geometries[table][1], geometry_index, owner_state
+                    )
                     if geometry is None:
                         skipped["VerticalStructurePart"] = skipped.get("VerticalStructurePart", 0) + 1
                         continue
@@ -1100,7 +1383,7 @@ def main() -> None:
     print("Donlon AIXM migration complete")
     print(f"Output: {output}")
     print("=" * 64)
-    print(f"Imported AIXM features into GKPG -> ({imported_total} total)")
+    print(f"Imported AIXM features into GPKG -> ({imported_total} total)")
     for table, count in sorted(imported.items()):
         print(f"  {table:<42} {count:>5}")
     if not imported:
@@ -1146,6 +1429,27 @@ def main() -> None:
     for name, count in sorted(skipped.items()):
         print(f"  {name:<42} {count:>5}")
     if not skipped:
+        print("  None")
+    print()
+    print()
+    print("Geometry resolution notes")
+    print("  GeoBorder curves followed through xlink")
+    for href, count in sorted(geometry_index.geo_border_refs.items()):
+        print(f"    {href}: {count} lookup(s)")
+    if not geometry_index.geo_border_refs:
+        print("    None")
+    if "GeoBorder" in skipped:
+        print(
+            "  GeoBorder features have no target table in this GeoPackage; "
+            "they are still used as xlink targets for airspace geometry."
+        )
+    print()
+    geometry_warnings = sorted(
+        set([*geometry_index.dataset.warnings, *geometry_index.warnings])
+    )
+    for warning in geometry_warnings:
+        print(f"  - {warning}")
+    if not geometry_warnings:
         print("  None")
     print("=" * 64)
 
