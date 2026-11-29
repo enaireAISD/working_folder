@@ -1,9 +1,8 @@
-"""Import matching AIXM 5.1.1 features from Donlon.xml into an existing GeoPackage."""
+"""Import matching AIXM 5.1.1 features from Donlon.xml into a generated GeoPackage."""
 from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import sqlite3
 import sys
 import time
@@ -40,7 +39,7 @@ except ImportError as exc:
 
 ROOT = Path(__file__).parent
 DEFAULT_XML = ROOT / "Donlon.xml"
-DEFAULT_TEMPLATE_GPKG = ROOT / "features_1_0.gpkg"
+DEFAULT_SCHEMAS_DIR = ROOT / "AGFS_schemas"
 DEFAULT_OUTPUT_GPKG = ROOT / "donlon.gpkg"
 AIXM = "http://www.aixm.aero/schema/5.1.1"
 GML = "http://www.opengis.net/gml/3.2"
@@ -177,6 +176,14 @@ def feature_field_mapping(
         ):
             candidates = set()
         destination = next((candidate for candidate in candidates if candidate in columns), None)
+        if feature_type == "Airspace" and path.endswith(" > designatorICAO"):
+            destination = (
+                "locationIndicatorICAO"
+                if "locationIndicatorICAO" in columns
+                else None
+            )
+        if feature_type == "Airspace" and path.endswith(" > correctionNumber"):
+            destination = "lastRevision" if "lastRevision" in columns else None
         if feature_type == "VisualGlideSlopeIndicator" and path.endswith(" > slopeAngle"):
             destination = "slopeAngle_value"
         if feature_type == "Runway":
@@ -277,9 +284,10 @@ def feature_field_mapping(
 class MigrationReport:
     """Collects import statistics, attribute lineage and per-feature details."""
 
-    def __init__(self, xml: Path, output: Path) -> None:
+    def __init__(self, xml: Path, output: Path, schemas: Path) -> None:
         self.xml = xml
         self.output = output
+        self.schemas = schemas
         self.generated = datetime.now().astimezone().isoformat(timespec="seconds")
         self.imported: dict[str, int] = {}
         self.aixm_counts: dict[str, int] = {}
@@ -315,7 +323,7 @@ class MigrationReport:
         self.warnings = sorted(
             set([*geometry_index.dataset.warnings, *geometry_index.warnings])
         )
-        # Keep the tables that exist in the template visible in the dashboard.
+        # Keep all schema-derived tables visible in the dashboard.
         for table in sorted(available):
             self.imported.setdefault(table, 0)
 
@@ -425,6 +433,7 @@ class MigrationReport:
             "meta": {
                 "generated": self.generated,
                 "xml": str(self.xml),
+                "schemas": str(self.schemas),
                 "gpkg": str(self.output),
                 "imported": len(self.features),
                 "importedTables": len([count for count in self.imported.values() if count]),
@@ -562,6 +571,7 @@ HTML_REPORT_TEMPLATE = r"""<!doctype html>
     <div class="sub">Feature import counts, bidirectional type/attribute mapping and per-feature drill-down.</div>
     <div class="meta">
       <div>Source: <code id="meta-xml"></code></div>
+      <div>AGFS schemas: <code id="meta-schemas"></code></div>
       <div>GeoPackage: <code id="meta-gpkg"></code></div>
       <div>Generated: <code id="meta-generated"></code></div>
     </div>
@@ -634,6 +644,7 @@ const empty = (rows, label) => rows.length
   ? "" : '<p class="muted">' + escapeHtml(label) + "</p>";
 
 $("#meta-xml").textContent = data.meta.xml;
+$("#meta-schemas").textContent = data.meta.schemas || "";
 $("#meta-gpkg").textContent = data.meta.gpkg;
 $("#meta-generated").textContent = data.meta.generated;
 
@@ -1325,6 +1336,16 @@ def normalize_temporal_values(element: ET.Element, values: dict[str, object]) ->
                 values[end_field] = scalar_text(child)
 
 
+def normalize_airspace_values(element: ET.Element, values: dict[str, object]) -> None:
+    """Copy explicit AIXM Airspace fields into their AGFS destinations."""
+    designator = values.get("designatorICAO")
+    if designator is not None:
+        values["locationIndicatorICAO"] = designator
+    correction = values.get("correctionNumber")
+    if correction is not None:
+        values["lastRevision"] = correction
+
+
 def feature_identifier(feature: ET.Element) -> str | None:
     identifier = next(
         (scalar_text(child) for child in feature if local_name(child.tag) == "identifier"),
@@ -1592,6 +1613,250 @@ def make_geometry(
     return geometry_index.geometry(feature, geometry_type, owner_state)
 
 
+def quote_identifier(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def schema_layer_name(document: dict, path: Path) -> str:
+    identifier = str(document.get("$id", "")).rstrip("/").rsplit("/", 1)[-1]
+    if not identifier:
+        identifier = path.stem
+    for suffix in (".geojson.schema.json", ".schema.json", ".geojson", ".json"):
+        if identifier.lower().endswith(suffix):
+            identifier = identifier[: -len(suffix)]
+            break
+    return identifier or path.stem
+
+
+def find_schema_feature(document) -> dict | None:
+    """Return the GeoJSON Feature definition inside an AGFS schema document."""
+    stack = [document]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, list):
+            stack.extend(node)
+            continue
+        if not isinstance(node, dict):
+            continue
+        properties = node.get("properties")
+        if isinstance(properties, dict) and isinstance(properties.get("geometry"), dict):
+            attributes = properties.get("properties")
+            if isinstance(attributes, dict) and isinstance(attributes.get("properties"), dict):
+                return node
+        stack.extend(node.values())
+    return None
+
+
+def schema_geometry_type(feature: dict) -> str | None:
+    geometry = feature["properties"]["geometry"]
+    if "const" in geometry:
+        value = geometry["const"]
+        return str(value).upper() if isinstance(value, str) else None
+    type_schema = geometry.get("properties", {}).get("type", {})
+    if isinstance(type_schema.get("const"), str):
+        return type_schema["const"].upper()
+    enum = type_schema.get("enum")
+    if isinstance(enum, list) and len(enum) == 1 and isinstance(enum[0], str):
+        return enum[0].upper()
+    return "GEOMETRY" if geometry.get("type") == "object" else None
+
+
+def flatten_schema_properties(
+    properties: dict, prefix: str = ""
+) -> list[str]:
+    """Flatten nested schema objects as ``parent_child_grandchild`` columns."""
+    columns: list[str] = []
+    for name, child in properties.items():
+        column = f"{prefix}_{name}" if prefix else name
+        if child.get("type") == "object" and isinstance(child.get("properties"), dict):
+            columns.extend(flatten_schema_properties(child["properties"], column))
+        else:
+            columns.append(column)
+    return columns
+
+
+def collect_schema_collections(
+    schema_files: list[Path],
+) -> tuple[dict[str, dict[str, object]], int]:
+    collections: dict[str, dict[str, object]] = {}
+    skipped = 0
+    for path in schema_files:
+        document = json.loads(path.read_text(encoding="utf-8"))
+        feature = find_schema_feature(document)
+        if feature is None:
+            skipped += 1
+            continue
+        name = schema_layer_name(document, path)
+        entry = collections.setdefault(
+            name,
+            {"columns": set(), "geometry": None, "title": "", "paths": []},
+        )
+        assert isinstance(entry["columns"], set)
+        assert isinstance(entry["paths"], list)
+        entry["columns"].update(
+            flatten_schema_properties(feature["properties"]["properties"]["properties"])
+        )
+        entry["paths"].append(path)
+        geometry = schema_geometry_type(feature)
+        if geometry:
+            if not entry["geometry"]:
+                entry["geometry"] = geometry
+            elif entry["geometry"] != geometry:
+                entry["geometry"] = "GEOMETRY"
+        if not entry["title"]:
+            entry["title"] = str(document.get("title", ""))
+    return collections, skipped
+
+
+def create_geopackage_from_schemas(
+    schemas_dir: Path, output: Path
+) -> tuple[int, int, int]:
+    """Create an empty, schema-derived GeoPackage ready for feature imports."""
+    schema_files = sorted(path for path in schemas_dir.rglob("*.json") if path.is_file())
+    collections, skipped = collect_schema_collections(schema_files)
+    if not collections:
+        raise ValueError(f"No GeoJSON Feature definitions found in {schemas_dir}")
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.unlink(missing_ok=True)
+    last_change = datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M:%fZ")
+    with sqlite3.connect(output) as connection:
+        connection.execute(f"PRAGMA application_id = {0x47504B47}")
+        connection.execute("PRAGMA user_version = 10200")
+        connection.executescript(
+            """
+            CREATE TABLE gpkg_spatial_ref_sys (
+                srs_name TEXT NOT NULL,
+                srs_id INTEGER NOT NULL PRIMARY KEY,
+                organization TEXT NOT NULL,
+                organization_coordsys_id INTEGER NOT NULL,
+                definition TEXT NOT NULL,
+                description TEXT
+            );
+            CREATE TABLE gpkg_contents (
+                table_name TEXT NOT NULL PRIMARY KEY,
+                data_type TEXT NOT NULL,
+                identifier TEXT UNIQUE,
+                description TEXT DEFAULT '',
+                last_change DATETIME NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                min_x DOUBLE,
+                min_y DOUBLE,
+                max_x DOUBLE,
+                max_y DOUBLE,
+                srs_id INTEGER,
+                CONSTRAINT fk_gc_r_srs_id FOREIGN KEY (srs_id)
+                    REFERENCES gpkg_spatial_ref_sys (srs_id)
+            );
+            CREATE TABLE gpkg_geometry_columns (
+                table_name TEXT NOT NULL,
+                column_name TEXT NOT NULL,
+                geometry_type_name TEXT NOT NULL,
+                srs_id INTEGER NOT NULL,
+                z TINYINT NOT NULL,
+                m TINYINT NOT NULL,
+                PRIMARY KEY (table_name, column_name),
+                CONSTRAINT fk_gc_tn FOREIGN KEY (table_name)
+                    REFERENCES gpkg_contents (table_name),
+                CONSTRAINT fk_gc_srs FOREIGN KEY (srs_id)
+                    REFERENCES gpkg_spatial_ref_sys (srs_id)
+            );
+            CREATE TABLE gpkg_extensions (
+                table_name TEXT,
+                column_name TEXT,
+                extension_name TEXT NOT NULL,
+                definition TEXT NOT NULL,
+                scope TEXT NOT NULL,
+                CONSTRAINT ge_tce UNIQUE (table_name, column_name, extension_name)
+            );
+            CREATE TABLE schema_manifest (
+                collection TEXT PRIMARY KEY,
+                schema_path TEXT NOT NULL,
+                geometry_type TEXT,
+                title TEXT
+            );
+            """
+        )
+        connection.executemany(
+            "INSERT INTO gpkg_spatial_ref_sys "
+            "(srs_name, srs_id, organization, organization_coordsys_id, definition, description) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (
+                    "Undefined Cartesian SRS",
+                    -1,
+                    "NONE",
+                    -1,
+                    "undefined",
+                    "undefined Cartesian coordinate reference system",
+                ),
+                (
+                    "Undefined geographic SRS",
+                    0,
+                    "NONE",
+                    0,
+                    "undefined",
+                    "undefined geographic coordinate reference system",
+                ),
+                (
+                    "WGS 84 geodetic",
+                    4326,
+                    "EPSG",
+                    4326,
+                    'GEOGCS["WGS 84",DATUM["WGS_1984",'
+                    'SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],'
+                    'AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],'
+                    'UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],'
+                    'AXIS["Latitude",NORTH],AXIS["Longitude",EAST],AUTHORITY["EPSG","4326"]]',
+                    "longitude/latitude coordinates in decimal degrees on the WGS 84 spheroid",
+                ),
+            ],
+        )
+        for name in sorted(collections):
+            entry = collections[name]
+            assert isinstance(entry["columns"], set)
+            assert isinstance(entry["paths"], list)
+            geometry = entry["geometry"]
+            geometry_type = str(geometry) if geometry else None
+            columns = sorted(
+                column
+                for column in entry["columns"]
+                if column not in {"fid", "geom", "id"}
+            )
+            definitions = [
+                '"fid" INTEGER PRIMARY KEY AUTOINCREMENT',
+                '"id" TEXT NOT NULL',
+            ]
+            definitions.extend(f"{quote_identifier(column)} TEXT" for column in columns)
+            if geometry_type:
+                definitions.append('"geom" BLOB')
+            connection.execute(
+                f"CREATE TABLE {quote_identifier(name)} ({', '.join(definitions)})"
+            )
+            data_type = "features" if geometry_type else "attributes"
+            connection.execute(
+                "INSERT INTO gpkg_contents "
+                "(table_name, data_type, identifier, description, last_change, srs_id) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (name, data_type, name, "", last_change, 4326 if geometry_type else None),
+            )
+            if geometry_type:
+                connection.execute(
+                    "INSERT INTO gpkg_geometry_columns "
+                    "(table_name, column_name, geometry_type_name, srs_id, z, m) "
+                    "VALUES (?, 'geom', ?, 4326, 0, 0)",
+                    (name, geometry_type),
+                )
+            schema_paths = "; ".join(
+                path.relative_to(schemas_dir).as_posix() for path in entry["paths"]
+            )
+            connection.execute(
+                "INSERT INTO schema_manifest "
+                "(collection, schema_path, geometry_type, title) VALUES (?, ?, ?, ?)",
+                (name, schema_paths, geometry_type, entry["title"]),
+            )
+    return len(schema_files), len(collections), skipped
+
+
 def table_columns(connection: sqlite3.Connection, table: str) -> set[str]:
     return {row[1] for row in connection.execute(f'PRAGMA table_info("{table}")')}
 
@@ -1678,10 +1943,18 @@ def write_row(
     ).fetchone()
     connection.execute(f'DELETE FROM "{table}" WHERE id = ?', (values["id"],))
     rtree_table = None
+    has_rtree = False
     if table in geometries:
         geometry_column, _, srs_id = geometries[table]
         rtree_table = f"rtree_{table}_{geometry_column}"
-        if old_fid is not None:
+        has_rtree = (
+            connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                (rtree_table,),
+            ).fetchone()
+            is not None
+        )
+        if old_fid is not None and has_rtree:
             connection.execute(f'DELETE FROM "{rtree_table}" WHERE id = ?', (old_fid[0],))
         row = {column: values.get(column) for column in columns if column not in {"fid", geometry_column}}
         row[geometry_column] = None
@@ -1707,7 +1980,7 @@ def write_row(
         f'INSERT INTO "{table}" ({quoted}) VALUES ({placeholders})',
         [row[name] for name in names],
     )
-    if table in geometries and geometry is not None:
+    if table in geometries and geometry is not None and has_rtree:
         connection.execute(
             f'INSERT INTO "{rtree_table}" (id, minx, maxx, miny, maxy) VALUES (?, ?, ?, ?, ?)',
             (feature_id, minimum_x, maximum_x, minimum_y, maximum_y),
@@ -1767,6 +2040,8 @@ def import_feature(
     flatten(time_slice, values)
     normalize_temporal_values(time_slice, values)
     normalize_limit_values(time_slice, values)
+    if feature_type == "Airspace":
+        normalize_airspace_values(time_slice, values)
     if table == "SpecialActivityAirspace":
         normalize_activation_values(time_slice, values)
     if feature_type == "OrganisationAuthority":
@@ -1886,10 +2161,10 @@ def main() -> None:
         ),
     )
     parser.add_argument(
-        "--template",
+        "--schemas",
         type=Path,
-        default=DEFAULT_TEMPLATE_GPKG,
-        help="Template GeoPackage to copy before importing features.",
+        default=DEFAULT_SCHEMAS_DIR,
+        help="Folder with AGFS JSON schemas used to create the GeoPackage.",
     )
     parser.add_argument(
         "--gpkg",
@@ -1911,23 +2186,27 @@ def main() -> None:
         if not path.is_file():
             parser.error(f"Reference AIXM file not found: {path}")
 
-    template = args.template.resolve()
+    schemas = args.schemas.resolve()
     output = args.gpkg.resolve()
-    if template == output:
-        parser.error("--template and --gpkg must be different files")
-    if not template.is_file():
-        parser.error(f"Template GeoPackage not found: {template}")
+    if not schemas.is_dir():
+        parser.error(f"AGFS schemas folder not found: {schemas}")
     print(f"Reading AIXM source: {args.xml.resolve()}", flush=True)
     for path in reference_paths:
         print(f"Reading xlink reference: {path}", flush=True)
-    print(f"Reading template GeoPackage: {template}", flush=True)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(template, output)
+    print(f"Reading AGFS schemas: {schemas}", flush=True)
+    schema_files, layer_count, skipped_schemas = create_geopackage_from_schemas(
+        schemas, output
+    )
+    print(
+        f"Created GeoPackage with {layer_count} AGFS collections "
+        f"from {schema_files} schema files ({skipped_schemas} collection wrappers skipped).",
+        flush=True,
+    )
 
     report_path = (args.report or output.with_suffix(".report.html")).resolve()
     tree = ET.parse(args.xml)
     geometry_index = AixmGeometryIndex([args.xml, *reference_paths])
-    report = MigrationReport(args.xml.resolve(), output)
+    report = MigrationReport(args.xml.resolve(), output, schemas)
     table_columns_by_name: dict[str, set[str]] = {}
     with sqlite3.connect(output) as connection:
         available = {row[0] for row in connection.execute("SELECT table_name FROM gpkg_contents")}
@@ -2066,8 +2345,8 @@ def main() -> None:
     print(f"  Elapsed time            : {elapsed:.2f}s")
     print(f"  Finished at             : {datetime.now().astimezone().isoformat(timespec='seconds')}")
     print("  Read files:")
-    for path in [args.xml.resolve(), *reference_paths, template]:
-        print(f"    - {path}")
+    for path in [args.xml.resolve(), *reference_paths, schemas]:
+        print(f"    - {path} ({schema_files} AGFS schema files)" if path == schemas else f"    - {path}")
     print("  Output files:")
     for path in [output, report_path]:
         print(f"    - {path}")
