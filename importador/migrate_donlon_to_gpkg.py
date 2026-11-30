@@ -81,6 +81,14 @@ DEFINED_AGFS_MAPPINGS = {
     "startEntityLifetime": "featureLifetime > TimePeriod > beginPosition",
     "endEntityLifetime": "featureLifetime > TimePeriod > endPosition",
     "activation_activity": "activation > activity",
+    "activationNotes": "activation > AirspaceActivation > activity + status",
+    "activationPointOfContact": "activation > AirspaceActivation > user",
+    # Airspaces schedule their activation; units schedule their availability
+    # (the "worksBy" association of PropertiesWithSchedule).
+    "timesheet": {
+        "Airspace": "activation > AirspaceActivation > timeInterval > Timesheet",
+        "Unit": "availability > UnitAvailability > timeInterval > Timesheet",
+    },
     "lightElement_colour": "LightElement > colour",
     "lightElement_type": "LightElement > type",
     # Airspace
@@ -97,6 +105,14 @@ DEFINED_AGFS_MAPPINGS = {
     # Airspace <-> ATS unit relationship (AirTrafficControlService)
     "ATSUnit": "AirTrafficControlService > serviceProvider",
     "ATSUnitID": "AirTrafficControlService > serviceProvider",
+    # Unit callsign/radio data comes from any AIXM *Service feature whose
+    # serviceProvider points at the unit.
+    "service_callSign": {
+        "Unit": (
+            "Service > call-sign > CallsignDetail "
+            "+ Service > radioCommunication > RadioCommunicationChannel"
+        ),
+    },
     # Organisation / vertical structure / marking
     "contact": "contact > ContactInformation",
     "isMarkingICAOStandard": "markingICAOStandard",
@@ -373,6 +389,53 @@ def feature_field_mapping(
                     style_paths[0]
                     if style_paths
                     else "GuidanceLineMarking > MarkingElement > style"
+                )
+            elif field == "service_callSign" and feature_type == "Unit":
+                source_path = SERVICE_CALLSIGN_SOURCE
+            elif field == "timesheet":
+                if feature_type == "Unit":
+                    container = "UnitAvailability"
+                    fallback = (
+                        "availability > UnitAvailability > timeInterval > Timesheet"
+                    )
+                else:
+                    container = "AirspaceActivation"
+                    fallback = (
+                        "activation > AirspaceActivation > timeInterval > Timesheet"
+                    )
+                timesheet_paths = [
+                    path
+                    for path in paths
+                    if f" > {container} > timeInterval > Timesheet" in f" > {path}"
+                    and " > class > " not in f" > {path} > "
+                ]
+                source_path = (
+                    " > ".join(timesheet_paths[0].split(" > ")[:-1])
+                    if timesheet_paths
+                    else fallback
+                )
+            elif field == "activationNotes":
+                activation_paths = [
+                    path
+                    for path in paths
+                    if path.endswith(" > AirspaceActivation > activity")
+                    or path.endswith(" > AirspaceActivation > status")
+                ]
+                source_path = (
+                    f"{activation_paths[0].rsplit(' > ', 1)[0]} > activity + status"
+                    if activation_paths
+                    else "activation > AirspaceActivation > activity + status"
+                )
+            elif field == "activationPointOfContact":
+                user_paths = [
+                    path
+                    for path in paths
+                    if path.endswith(" > AirspaceActivation > user")
+                ]
+                source_path = (
+                    user_paths[0]
+                    if user_paths
+                    else "activation > AirspaceActivation > user"
                 )
             elif field == "apronLocation_location" and feature_type == "AircraftStand":
                 apron_paths = [path for path in paths if path.endswith(" > apronLocation")]
@@ -847,6 +910,9 @@ const globallyMappedColumns = new Set([
 const isDefinedMapping = (column) => globallyMappedColumns.has(column);
 const expectedPath = (column, aixmType) => {
   let path = definedColumns[column];
+  if (path && typeof path === "object") {
+    path = path[aixmType] || Object.values(path)[0] || null;
+  }
   if (path && path.includes("<TimeSlice>")) {
     path = path.replace("<TimeSlice>", (aixmType || "Feature") + "TimeSlice");
   }
@@ -1195,21 +1261,153 @@ def normalize_limit_values(element: ET.Element, values: dict[str, object]) -> No
                 values[f"{limit}_verticalReference"] = reference
 
 
-def normalize_activation_values(element: ET.Element, values: dict[str, object]) -> None:
-    for activation in element.iter():
-        if local_name(activation.tag) != "activation":
+TIMESHEET_FIELDS = {
+    "day",
+    "daylightSavingAdjust",
+    "dayTil",
+    "endDate",
+    "endEvent",
+    "endEventInterpretation",
+    "endTime",
+    "endTimeRelativeEvent",
+    "isExcluded",
+    "startDate",
+    "startEvent",
+    "startEventInterpretation",
+    "startTime",
+    "startTimeRelativeEvent",
+    "timeReference",
+}
+TIMESHEET_BOOLEAN_FIELDS = {"daylightSavingAdjust", "isExcluded"}
+TIMESHEET_FIELD_ALIASES = {"excluded": "isExcluded"}
+
+
+def timesheet_boolean(value: str) -> bool | None:
+    normalized = value.strip().upper()
+    if normalized in {"YES", "TRUE", "1"}:
+        return True
+    if normalized in {"NO", "FALSE", "0"}:
+        return False
+    return None
+
+
+def collect_timesheets(
+    element: ET.Element, containers: set[str]
+) -> list[dict[str, object]]:
+    """Collect ``Timesheet`` entries from schedule-bearing AIXM objects.
+
+    AIXM attaches schedules through the ``worksBy`` association of
+    ``PropertiesWithSchedule``.  For an airspace that object is
+    ``AirspaceActivation``; for a unit it is ``UnitAvailability``.  Each
+    ``Timesheet`` becomes one item in the AGFS ``timesheet`` array.  Only
+    attributes defined by the AGFS schema are kept and AIXM YES/NO flags are
+    converted to JSON booleans.
+    """
+    parents = {
+        child: parent for parent in element.iter() for child in parent
+    }
+    timesheets: list[dict[str, object]] = []
+    for candidate in element.iter():
+        if local_name(candidate.tag) != "Timesheet":
             continue
-        activity = next(
+        # The schedule may be reached through either the role name (``worksBy``)
+        # or the concrete object (``UnitAvailability``).  Checking ancestors
+        # visits each Timesheet once, avoiding duplicates when both are nested.
+        ancestor = parents.get(candidate)
+        inside_schedule = False
+        while ancestor is not None:
+            if local_name(ancestor.tag) in containers:
+                inside_schedule = True
+                break
+            ancestor = parents.get(ancestor)
+        if not inside_schedule:
+            continue
+        item: dict[str, object] = {}
+        for child in candidate:
+            field = TIMESHEET_FIELD_ALIASES.get(
+                local_name(child.tag), local_name(child.tag)
+            )
+            if field not in TIMESHEET_FIELDS:
+                continue
+            value = scalar_text(child)
+            if value is None:
+                continue
+            if field in TIMESHEET_BOOLEAN_FIELDS:
+                boolean = timesheet_boolean(value)
+                if boolean is not None:
+                    item[field] = boolean
+            else:
+                item[field] = value
+        if item:
+            timesheets.append(item)
+    return timesheets
+
+
+def collect_unit_timesheets(element: ET.Element) -> list[dict[str, object]]:
+    """Collect a unit schedule from ``UnitAvailability`` (the worksBy role)."""
+    return collect_timesheets(element, {"UnitAvailability", "worksBy"})
+
+
+def collect_activation_timesheets(element: ET.Element) -> list[dict[str, object]]:
+    """Collect an airspace schedule from ``AirspaceActivation``."""
+    return collect_timesheets(element, {"AirspaceActivation"})
+
+
+def normalize_unit_values(element: ET.Element, values: dict[str, object]) -> None:
+    """Populate a Unit's AGFS timesheet from its availability schedule.
+
+    ``activation > AirspaceActivation`` is an airspace concept and must not be
+    used for units; a unit's schedule is the ``worksBy`` association of its
+    ``UnitAvailability`` objects.
+    """
+    timesheets = collect_unit_timesheets(element)
+    if timesheets:
+        values["timesheet"] = json.dumps(timesheets, ensure_ascii=False)
+
+
+def normalize_activation_values(element: ET.Element, values: dict[str, object]) -> None:
+    activity = None
+    notes: list[str] = []
+    contacts: list[str] = []
+    for activation in element.iter():
+        if local_name(activation.tag) != "AirspaceActivation":
+            continue
+        activation_activity = next(
             (
                 scalar_text(child)
-                for child in activation.iter()
+                for child in activation
                 if local_name(child.tag) == "activity"
             ),
             None,
         )
-        if activity:
-            values["activation_activity"] = activity
-            return
+        if activation_activity and activity is None:
+            activity = activation_activity
+        status = next(
+            (
+                scalar_text(child)
+                for child in activation
+                if local_name(child.tag) == "status"
+            ),
+            None,
+        )
+        note = " / ".join(part for part in (activation_activity, status) if part)
+        if note:
+            notes.append(note)
+        for child in activation:
+            if local_name(child.tag) != "user":
+                continue
+            reference = element_reference(child)
+            if reference:
+                contacts.append(reference)
+    if activity:
+        values["activation_activity"] = activity
+    if notes:
+        values["activationNotes"] = " | ".join(dict.fromkeys(notes))
+    if contacts:
+        values["activationPointOfContact"] = " | ".join(unique_references(contacts))
+    timesheets = collect_activation_timesheets(element)
+    if timesheets:
+        values["timesheet"] = json.dumps(timesheets, ensure_ascii=False)
 
 
 def normalize_organisation_contact(element: ET.Element, values: dict[str, object]) -> None:
@@ -1797,6 +1995,148 @@ def collect_air_traffic_control_services(
                 }
             )
     return selected_units, service_records, links, warnings
+
+
+SERVICE_FREQUENCY_FIELDS = ("frequencyTransmission", "frequencyReception")
+SERVICE_CALLSIGN_SOURCE = (
+    "Service > call-sign > CallsignDetail "
+    "+ Service > radioCommunication > RadioCommunicationChannel"
+)
+
+
+def radio_communication_channels(
+    members: list[ET.Element],
+) -> dict[str, list[str]]:
+    """Index ``RadioCommunicationChannel`` frequencies by feature UUID.
+
+    A Service references channels through ``radioCommunication``. AGFS stores
+    the callsign together with the frequencies on the unit, so the channel
+    features are resolved here. Transmission and reception are both kept (and
+    de-duplicated) because some channels define only one of them.
+    """
+    channels: dict[str, list[str]] = {}
+    for feature in members:
+        if local_name(feature.tag) != "RadioCommunicationChannel":
+            continue
+        channel_id = feature_identifier(feature)
+        if not channel_id:
+            continue
+        frequencies: list[str] = []
+        for element in feature.iter():
+            if local_name(element.tag) not in SERVICE_FREQUENCY_FIELDS:
+                continue
+            value = scalar_text(element)
+            if not value:
+                continue
+            uom = element.attrib.get("uom")
+            frequencies.append(f"{value} {uom}" if uom else value)
+        channels[channel_id] = unique_references(frequencies)
+    return channels
+
+
+def service_call_sign_details(time_slice: ET.Element) -> list[dict[str, str]]:
+    """Return the ``callSign``/``language`` pairs declared by a Service."""
+    details: list[dict[str, str]] = []
+    for element in time_slice.iter():
+        if local_name(element.tag) != "CallsignDetail":
+            continue
+        call_sign = next(
+            (
+                scalar_text(child)
+                for child in element
+                if local_name(child.tag) == "callSign"
+            ),
+            None,
+        )
+        if not call_sign:
+            continue
+        language = next(
+            (
+                scalar_text(child)
+                for child in element
+                if local_name(child.tag) == "language"
+            ),
+            None,
+        )
+        detail = {"callSign": call_sign}
+        if language:
+            detail["language"] = language
+        details.append(detail)
+    return details
+
+
+def collect_unit_service_callsigns(
+    members: list[ET.Element],
+) -> dict[str, list[dict[str, object]]]:
+    """Map each Unit UUID to the call-sign records of its Services.
+
+    Every AIXM feature whose type ends in ``Service`` is treated as a member of
+    the Service superclass (``AirTrafficControlService``,
+    ``SearchRescueService``, ``InformationService``, ...). Each Service links
+    to its provider through ``serviceProvider``; its ``call-sign`` supplies the
+    call sign/language and every ``radioCommunication`` link is resolved to the
+    referenced channel's frequencies. The resulting list is what AGFS stores as
+    the ``service_callSign`` JSON string on ``ATSUnit``.
+    """
+    channels = radio_communication_channels(members)
+    callsigns_by_unit: dict[str, list[dict[str, object]]] = {}
+    for feature in members:
+        service_type = local_name(feature.tag)
+        if not service_type.endswith("Service"):
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        providers = unique_references(
+            element_reference(element)
+            for element in time_slice.iter()
+            if local_name(element.tag) == "serviceProvider"
+        )
+        details = service_call_sign_details(time_slice)
+        if not providers or not details:
+            continue
+        frequencies: list[str] = []
+        for element in time_slice.iter():
+            if local_name(element.tag) != "radioCommunication":
+                continue
+            channel = channels.get(element_reference(element) or "")
+            if channel:
+                frequencies.extend(channel)
+        frequencies = unique_references(frequencies)
+        for provider in providers:
+            records = callsigns_by_unit.setdefault(provider, [])
+            for detail in details:
+                record: dict[str, object] = {
+                    "callSign": detail["callSign"],
+                    "frequencies": list(frequencies),
+                }
+                if "language" in detail:
+                    record["language"] = detail["language"]
+                if record not in records:
+                    records.append(record)
+    return callsigns_by_unit
+
+
+def apply_unit_service_callsign(
+    connection: sqlite3.Connection,
+    table: str,
+    feature_type: str,
+    feature_id: str,
+    values: dict[str, object],
+    unit_service_callsigns: dict[str, list[dict[str, object]]] | None,
+) -> str | None:
+    """Write a Unit's Service callsigns into the AGFS JSON column."""
+    if feature_type != "Unit" or not unit_service_callsigns:
+        return None
+    records = unit_service_callsigns.get(feature_id)
+    if not records:
+        return None
+    column = "service_callSign"
+    if column not in table_columns(connection, table):
+        return None
+    values[column] = json.dumps(records, ensure_ascii=False)
+    return column
 
 
 def air_traffic_control_service_mapping(
@@ -2530,6 +2870,7 @@ def import_feature(
     geometry_index: AixmGeometryIndex | None = None,
     owner_state=None,
     airspace_units: dict[str, str] | None = None,
+    unit_service_callsigns: dict[str, list[dict[str, object]]] | None = None,
 ) -> str | None:
     feature_type = local_name(feature.tag)
     table = target_table(feature_type, available, feature)
@@ -2547,8 +2888,19 @@ def import_feature(
     normalize_last_revision_values(values)
     if feature_type == "Airspace":
         normalize_airspace_values(time_slice, values)
-    if table == "SpecialActivityAirspace":
+        # AirspaceActivation (activation/status/schedule) only applies to
+        # airspaces; units use UnitAvailability instead.
         normalize_activation_values(time_slice, values)
+    if feature_type == "Unit":
+        normalize_unit_values(time_slice, values)
+        apply_unit_service_callsign(
+            connection,
+            table,
+            feature_type,
+            feature_id,
+            values,
+            unit_service_callsigns,
+        )
     if feature_type == "OrganisationAuthority":
         normalize_organisation_contact(time_slice, values)
     if feature_type == "VerticalStructure":
@@ -2749,6 +3101,9 @@ def main() -> None:
                 relationship_warnings,
             ) = collect_air_traffic_control_services(members, available)
             report.record_relationships(relationship_links, relationship_warnings)
+        unit_service_callsigns = (
+            collect_unit_service_callsigns(members) if "ATSUnit" in available else {}
+        )
         print(f"Processing {total_features} AIXM features...", flush=True)
         for position, feature in enumerate(members, start=1):
             completed = position - 1
@@ -2779,6 +3134,7 @@ def main() -> None:
                 geometry_index,
                 owner_state,
                 airspace_units,
+                unit_service_callsigns,
             )
             if imported_table is None:
                 report.record_skip(feature_type)
