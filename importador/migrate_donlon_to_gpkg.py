@@ -190,7 +190,8 @@ def scalar_text(element: ET.Element) -> str | None:
 
 
 def reference_value(value: str) -> str:
-    return value.removeprefix("urn:uuid:").removeprefix("#")
+    value = value.removeprefix("urn:uuid:").removeprefix("#")
+    return value.removeprefix("uuid.")
 
 
 def flatten(element: ET.Element, values: dict[str, object], prefix: str = "") -> None:
@@ -2832,6 +2833,108 @@ def target_table(
     return table if table in available else None
 
 
+def collect_aerodrome_indicators(members: list[ET.Element]) -> dict[str, str]:
+    """Map each ApronElement to the ICAO indicator of its aerodrome.
+
+    AIXM links the features as ``AircraftStand > apronLocation > ApronElement >
+    associatedApron > Apron > associatedAirportHeliport > AirportHeliport``.
+    AGFS stores the aerodrome indicator directly on the stand, so follow those
+    references before the import loop.
+    """
+    airport_indicators: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "AirportHeliport":
+            continue
+        feature_id = feature_identifier(feature)
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        indicator = next(
+            (
+                scalar_text(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "locationIndicatorICAO"
+            ),
+            None,
+        )
+        if indicator:
+            airport_indicators[feature_id] = indicator
+
+    apron_airports: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "Apron":
+            continue
+        feature_id = feature_identifier(feature)
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        airport_id = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "associatedAirportHeliport"
+            ),
+            None,
+        )
+        if airport_id:
+            apron_airports[feature_id] = airport_id
+
+    apron_element_indicators: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "ApronElement":
+            continue
+        feature_id = feature_identifier(feature)
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        apron_id = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "associatedApron"
+            ),
+            None,
+        )
+        airport_id = apron_airports.get(apron_id) if apron_id else None
+        indicator = airport_indicators.get(airport_id) if airport_id else None
+        if indicator:
+            apron_element_indicators[feature_id] = indicator
+    return apron_element_indicators
+
+
+AERODROME_INDICATOR_PATH = (
+    "apronLocation > ApronElement > associatedApron > Apron > "
+    "associatedAirportHeliport > AirportHeliport > locationIndicatorICAO"
+)
+
+
+def apply_aircraft_stand_aerodrome_reference(
+    feature_type: str,
+    values: dict[str, object],
+    apron_element_indicators: dict[str, str] | None,
+) -> str | None:
+    """Populate the AircraftStand aerodrome indicator from its apron element."""
+    if feature_type != "AircraftStand" or not apron_element_indicators:
+        return None
+    apron_location = values.get("apronLocation")
+    if apron_location is None:
+        return None
+    indicator = apron_element_indicators.get(str(apron_location))
+    if not indicator:
+        return None
+    values["associatedAerodrome_locationIndicatorICAO"] = indicator
+    return "associatedAerodrome_locationIndicatorICAO"
+
+
 def apply_airspace_unit_reference(
     connection: sqlite3.Connection,
     table: str,
@@ -2871,6 +2974,7 @@ def import_feature(
     owner_state=None,
     airspace_units: dict[str, str] | None = None,
     unit_service_callsigns: dict[str, list[dict[str, object]]] | None = None,
+    apron_element_indicators: dict[str, str] | None = None,
 ) -> str | None:
     feature_type = local_name(feature.tag)
     table = target_table(feature_type, available, feature)
@@ -2933,6 +3037,11 @@ def import_feature(
     )
     if airspace_unit_column:
         mapping["AirTrafficControlService > serviceProvider"] = airspace_unit_column
+    aerodrome_column = apply_aircraft_stand_aerodrome_reference(
+        feature_type, values, apron_element_indicators
+    )
+    if aerodrome_column:
+        mapping[AERODROME_INDICATOR_PATH] = aerodrome_column
     values = {key: value for key, value in values.items() if key in table_columns(connection, table)}
     values["id"] = feature_id
     geometry = make_geometry(
@@ -3104,6 +3213,9 @@ def main() -> None:
         unit_service_callsigns = (
             collect_unit_service_callsigns(members) if "ATSUnit" in available else {}
         )
+        apron_element_indicators = (
+            collect_aerodrome_indicators(members) if "AircraftStand" in available else {}
+        )
         print(f"Processing {total_features} AIXM features...", flush=True)
         for position, feature in enumerate(members, start=1):
             completed = position - 1
@@ -3135,6 +3247,7 @@ def main() -> None:
                 owner_state,
                 airspace_units,
                 unit_service_callsigns,
+                apron_element_indicators,
             )
             if imported_table is None:
                 report.record_skip(feature_type)
