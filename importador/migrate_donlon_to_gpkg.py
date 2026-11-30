@@ -1,4 +1,4 @@
-"""Import matching AIXM 5.1.1 features from Donlon.xml into a generated GeoPackage."""
+"""Import matching AIXM 5.x features from an XML dataset into a generated GeoPackage."""
 from __future__ import annotations
 
 import argparse
@@ -40,7 +40,8 @@ except ImportError as exc:
 ROOT = Path(__file__).parent
 DEFAULT_XML = ROOT / "Donlon.xml"
 DEFAULT_SCHEMAS_DIR = ROOT / "AGFS_schemas"
-DEFAULT_OUTPUT_GPKG = ROOT / "donlon.gpkg"
+DEFAULT_OUTPUT_GPKG = ROOT / "AGFS.gpkg"
+# Overridden per input file by detect_aixm_namespaces().
 AIXM = "http://www.aixm.aero/schema/5.1.1"
 GML = "http://www.opengis.net/gml/3.2"
 MESSAGE = f"{AIXM}/message"
@@ -66,8 +67,105 @@ STANDARD_AIRSPACE_TYPES = {
 }
 SPECIAL_ACTIVITY_AIRSPACE_TYPES = {"ADIZ", "P", "D", "MTR", "R", "TRA", "TSA"}
 
+# AGFS column -> AIXM path that is expected to populate it.  These mappings are
+# "defined" even when the source dataset supplies no value for them, so the
+# dashboard shows them in yellow instead of red and displays the expected path.
+# Columns discovered dynamically from a feature's flattened fields are covered
+# separately by the aggregate mappings in the report payload.
+DEFINED_AGFS_MAPPINGS = {
+    # Identity / generic references
+    "id": "<Feature> > identifier",
+    "isPartOf_obstacle": "VerticalStructure > identifier",
+    "startValidity": "validTime > TimePeriod > beginPosition",
+    "endValidity": "validTime > TimePeriod > endPosition",
+    "startEntityLifetime": "featureLifetime > TimePeriod > beginPosition",
+    "endEntityLifetime": "featureLifetime > TimePeriod > endPosition",
+    "activation_activity": "activation > activity",
+    "lightElement_colour": "LightElement > colour",
+    "lightElement_type": "LightElement > type",
+    # Airspace
+    "locationIndicatorICAO": "timeSlice > AirspaceTimeSlice > designatorICAO",
+    "lastRevision": "timeSlice > <TimeSlice> > sequenceNumber",
+    "upperLimit_value": "AirspaceVolume > upperLimit",
+    "upperLimit_uom": "AirspaceVolume > upperLimit > uom",
+    "upperLimit_verticalReference": "AirspaceVolume > upperLimitReference",
+    "lowerLimit_value": "AirspaceVolume > lowerLimit",
+    "lowerLimit_uom": "AirspaceVolume > lowerLimit > uom",
+    "lowerLimit_verticalReference": "AirspaceVolume > lowerLimitReference",
+    "upperLimit_specialHeightValue": "AirspaceVolume > upperLimit",
+    "lowerLimit_specialHeightValue": "AirspaceVolume > lowerLimit",
+    # Airspace <-> ATS unit relationship (AirTrafficControlService)
+    "ATSUnit": "AirTrafficControlService > serviceProvider",
+    "ATSUnitID": "AirTrafficControlService > serviceProvider",
+    # Organisation / vertical structure / marking
+    "contact": "contact > ContactInformation",
+    "isMarkingICAOStandard": "markingICAOStandard",
+    "guidanceLineMarking_colour": "MarkingElement > colour",
+    "guidanceLineMarking_style": "MarkingElement > style",
+    "isMobile": "mobile",
+    "apronLocation_location": "apronLocation",
+    # Approach lighting / visual glide slope
+    "length_value": "length",
+    "length_uom": "length > uom",
+    "minimumEyeHeightOverThreshold_value": "minimumEyeHeightOverThreshold",
+    "minimumEyeHeightOverThreshold_uom": "minimumEyeHeightOverThreshold > uom",
+    "slopeAngle_value": "slopeAngle",
+    "slopeAngle_uom": "slopeAngle > uom",
+    # Runway / runway direction
+    "lengthStrip_value": "lengthStrip",
+    "lengthStrip_uom": "lengthStrip > uom",
+    "nominalLength_value": "nominalLength",
+    "nominalLength_uom": "nominalLength > uom",
+    "nominalWidth_value": "nominalWidth",
+    "nominalWidth_uom": "nominalWidth > uom",
+    "widthStrip_value": "widthStrip",
+    "widthStrip_uom": "widthStrip > uom",
+    "surfaceProperties_classPCN": "SurfaceCharacteristics > classPCN",
+    "surfaceProperties_composition": "SurfaceCharacteristics > composition",
+    "surfaceProperties_evaluationMethodPCN": "SurfaceCharacteristics > evaluationMethodPCN",
+    "surfaceProperties_maxTyrePressurePCN": "SurfaceCharacteristics > maxTyrePressurePCN",
+    "surfaceProperties_pavementSubgradePCN": "SurfaceCharacteristics > pavementSubgradePCN",
+    "surfaceProperties_pavementTypePCN": "SurfaceCharacteristics > pavementTypePCN",
+    "touchDownZoneElevation_value": "elevationTDZ",
+    "touchDownZoneElevation_uom": "elevationTDZ > uom",
+    "type": "position",
+    "usage": "role",
+    # ElevatedPoint (any feature type)
+    "elevation_value": "ElevatedPoint > elevation",
+    "elevation_uom": "ElevatedPoint > elevation > uom",
+    "geoidUndulation_value": "ElevatedPoint > geoidUndulation",
+    "geoidUndulation_uom": "ElevatedPoint > geoidUndulation > uom",
+    "horizontalAccuracy_value": "ElevatedPoint > horizontalAccuracy",
+    "horizontalAccuracy_uom": "ElevatedPoint > horizontalAccuracy > uom",
+    "verticalAccuracy_value": "ElevatedPoint > verticalAccuracy",
+    "verticalAccuracy_uom": "ElevatedPoint > verticalAccuracy > uom",
+}
+
+
 def local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
+
+
+def namespace_uri(tag: str) -> str:
+    return tag[1:].split("}", 1)[0] if tag.startswith("{") else ""
+
+
+def detect_aixm_namespaces(tree: ET.ElementTree) -> tuple[str, str]:
+    """Return the AIXM data and message namespaces used by an input document."""
+    root = tree.getroot()
+    message_ns = ""
+    for element in root.iter():
+        if local_name(element.tag) != "hasMember":
+            continue
+        candidate = namespace_uri(element.tag)
+        if candidate.startswith("http://www.aixm.aero/schema/"):
+            message_ns = candidate
+            break
+    if not message_ns:
+        message_ns = namespace_uri(root.tag)
+    if not message_ns.startswith("http://www.aixm.aero/schema/"):
+        raise ValueError(f"Unrecognised AIXM namespace: {message_ns or root.tag}")
+    return message_ns.removesuffix("/message"), message_ns
 
 
 def scalar_text(element: ET.Element) -> str | None:
@@ -182,7 +280,10 @@ def feature_field_mapping(
                 if "locationIndicatorICAO" in columns
                 else None
             )
-        if feature_type == "Airspace" and path.endswith(" > correctionNumber"):
+        # sequenceNumber lives on whichever timeSlice arrives in the AIXM
+        # feature (AirspaceTimeSlice, ObstacleTimeSlice, ...), so match by the
+        # field name rather than hardcoding one feature/timeSlice type.
+        if path.endswith(" > sequenceNumber"):
             destination = "lastRevision" if "lastRevision" in columns else None
         if feature_type == "VisualGlideSlopeIndicator" and path.endswith(" > slopeAngle"):
             destination = "slopeAngle_value"
@@ -211,12 +312,24 @@ def feature_field_mapping(
                 destination = "usage"
             else:
                 destination = None
-        if feature_type == "RunwayCentrelinePoint":
-            for measurement in ("elevation", "geoidUndulation", "verticalAccuracy"):
-                if path.endswith(f" > ElevatedPoint > {measurement}"):
-                    destination = f"{measurement}_value"
-                if path.endswith(f" > ElevatedPoint > {measurement} > uom"):
-                    destination = f"{measurement}_uom"
+        for measurement in (
+            "elevation",
+            "geoidUndulation",
+            "horizontalAccuracy",
+            "verticalAccuracy",
+        ):
+            if path.endswith(f" > ElevatedPoint > {measurement}"):
+                destination = (
+                    f"{measurement}_value"
+                    if f"{measurement}_value" in columns
+                    else None
+                )
+            if path.endswith(f" > ElevatedPoint > {measurement} > uom"):
+                destination = (
+                    f"{measurement}_uom"
+                    if f"{measurement}_uom" in columns
+                    else None
+                )
         mapping[path] = destination
     direct_destinations = {destination for destination in mapping.values() if destination is not None}
     for field in values:
@@ -303,6 +416,8 @@ class MigrationReport:
         self.reverse_empty_attributes: dict[str, list[str]] = {}
         self.geo_border_refs: dict[str, int] = {}
         self.warnings: list[str] = []
+        self.relationship_links: list[dict[str, object]] = []
+        self.relationship_warnings: list[str] = []
 
     def set_context(
         self,
@@ -330,18 +445,13 @@ class MigrationReport:
     def record_skip(self, feature_type: str, count: int = 1) -> None:
         self.skipped[feature_type] = self.skipped.get(feature_type, 0) + count
 
-    def record_feature(
+    def _record_mapping(
         self,
         aixm_type: str,
         table: str,
-        feature_id: str,
         values: dict[str, object],
         mapping: dict[str, str | None],
-        geometry,
-    ) -> None:
-        self.imported[table] = self.imported.get(table, 0) + 1
-        self.aixm_counts[aixm_type] = self.aixm_counts.get(aixm_type, 0) + 1
-        self.pairs[(aixm_type, table)] = self.pairs.get((aixm_type, table), 0) + 1
+    ) -> list[dict[str, object]]:
         attributes: list[dict[str, object]] = []
         for source, destination in sorted(mapping.items()):
             value = values.get(destination) if destination else None
@@ -354,6 +464,21 @@ class MigrationReport:
                 assert isinstance(seen, dict)
                 seen[text] = seen.get(text, 0) + 1
             attributes.append({"from": source, "to": destination, "value": text})
+        return attributes
+
+    def record_feature(
+        self,
+        aixm_type: str,
+        table: str,
+        feature_id: str,
+        values: dict[str, object],
+        mapping: dict[str, str | None],
+        geometry,
+    ) -> None:
+        self.imported[table] = self.imported.get(table, 0) + 1
+        self.aixm_counts[aixm_type] = self.aixm_counts.get(aixm_type, 0) + 1
+        self.pairs[(aixm_type, table)] = self.pairs.get((aixm_type, table), 0) + 1
+        attributes = self._record_mapping(aixm_type, table, values, mapping)
         self.features.append(
             {
                 "id": str(feature_id),
@@ -363,6 +488,26 @@ class MigrationReport:
                 "attributes": attributes,
             }
         )
+
+    def record_relationship(
+        self,
+        aixm_type: str,
+        table: str,
+        values: dict[str, object],
+        mapping: dict[str, str | None],
+    ) -> None:
+        """Record an AIXM feature that feeds an AGFS reference, not a row."""
+        self.aixm_counts[aixm_type] = self.aixm_counts.get(aixm_type, 0) + 1
+        self.pairs[(aixm_type, table)] = self.pairs.get((aixm_type, table), 0) + 1
+        self._record_mapping(aixm_type, table, values, mapping)
+
+    def record_relationships(
+        self,
+        links: list[dict[str, object]],
+        warnings: list[str],
+    ) -> None:
+        self.relationship_links = links
+        self.relationship_warnings = list(dict.fromkeys(warnings))
 
     def to_payload(self) -> dict[str, object]:
         by_agfs: list[dict[str, object]] = []
@@ -441,6 +586,8 @@ class MigrationReport:
                 "agfsTypes": len([c for c in self.imported.values() if c]),
                 "skipped": sum(self.skipped.values()),
                 "warnings": len(self.warnings),
+                "relationshipLinks": len(self.relationship_links),
+                "relationshipWarnings": len(self.relationship_warnings),
             },
             "byAgfs": by_agfs,
             "byAixm": by_aixm,
@@ -450,6 +597,11 @@ class MigrationReport:
                 {"type": name, "count": count}
                 for name, count in sorted(self.skipped.items())
             ],
+            "definedColumns": DEFINED_AGFS_MAPPINGS,
+            "relationships": {
+                "links": self.relationship_links,
+                "warnings": self.relationship_warnings,
+            },
             "audit": {
                 "rows": [
                     {"table": table, "count": count}
@@ -540,9 +692,11 @@ HTML_REPORT_TEMPLATE = r"""<!doctype html>
           font-weight: 600; }
   .pill.ok { background: rgba(93,211,158,.16); color: var(--good); }
   .pill.no { background: rgba(255,107,129,.16); color: var(--bad); }
+  .pill.warn { background: rgba(255,183,3,.16); color: var(--warn); }
   .pill.neutral { background: rgba(148,166,196,.16); color: var(--muted); }
   tr.unmapped-row td { color: var(--bad); background: rgba(255,107,129,.07); }
-  tr.unmapped-row td:first-child { font-weight: 700; }
+  tr.defined-row td { color: var(--warn); background: rgba(255,183,3,.06); }
+  tr.unmapped-row td:first-child, tr.defined-row td:first-child { font-weight: 700; }
   .hidden { display: none !important; }
   .modal { position: fixed; inset: 0; background: rgba(4,8,16,.78); display: flex;
            align-items: center; justify-content: center; padding: 24px; z-index: 10; }
@@ -605,6 +759,12 @@ HTML_REPORT_TEMPLATE = r"""<!doctype html>
   </section>
 
   <section class="panel">
+    <h2>AIXM relationships applied to AGFS</h2>
+    <p class="muted">AirTrafficControlService links an airspace to the ATS unit providing the service. AGFS keeps a single ATSUnit reference on the airspace, so extra associations are dropped and reported here.</p>
+    <div id="relationships"></div>
+  </section>
+
+  <section class="panel">
     <h2>GeoPackage reverse audit</h2>
     <div id="audit"></div>
   </section>
@@ -654,6 +814,7 @@ $("#cards").innerHTML = [
   ["AIXM source types", data.meta.aixmTypes, ""],
   ["Skipped features", data.meta.skipped, data.meta.skipped ? "warn" : ""],
   ["Geometry warnings", data.meta.warnings, data.meta.warnings ? "warn" : ""],
+  ["Relationship warnings", data.meta.relationshipWarnings, data.meta.relationshipWarnings ? "warn" : ""],
 ].map(([label, value, tone]) =>
   '<div class="card ' + tone + '"><div class="value">' + number(value) +
   '</div><div class="label">' + escapeHtml(label) + "</div></div>").join("");
@@ -678,8 +839,24 @@ $("#by-aixm").innerHTML =
       ": " + number(target.count) + "</button>").join("") + "</td></tr>").join("") ||
    '<tr><td colspan="3" class="muted">None</td></tr>') + "</tbody>";
 
-const globallyMappedColumns = new Set(data.mappings.flatMap((item) =>
-  item.mapped.map((entry) => entry.to).filter(Boolean)));
+const definedColumns = data.definedColumns || {};
+const globallyMappedColumns = new Set([
+  ...data.mappings.flatMap((item) => item.mapped.map((entry) => entry.to).filter(Boolean)),
+  ...Object.keys(definedColumns),
+]);
+const isDefinedMapping = (column) => globallyMappedColumns.has(column);
+const expectedPath = (column, aixmType) => {
+  let path = definedColumns[column];
+  if (path && path.includes("<TimeSlice>")) {
+    path = path.replace("<TimeSlice>", (aixmType || "Feature") + "TimeSlice");
+  }
+  if (path) return path;
+  for (const item of data.mappings) {
+    const entry = item.mapped.find((candidate) => candidate.to === column);
+    if (entry) return entry.from;
+  }
+  return null;
+};
 
 function unmappedLabel(column) {
   return globallyMappedColumns.has(column)
@@ -694,12 +871,16 @@ function featureColumnRows(feature) {
     const entries = feature.attributes.filter((item) =>
       item.to === column && item.value !== null && item.value !== undefined);
     const sources = mapping ? mapping.mapped.filter((item) => item.to === column) : [];
+    const count = sources.reduce((sum, item) => sum + (item.count || 0), 0);
     return {
       to: column,
-      from: entries.map((item) => item.from).join(" | ") || null,
+      from: entries.map((item) => item.from).join(" | ") ||
+        sources.map((item) => item.from).join(" | ") || null,
       value: entries.map((item) => item.value).join(" | ") || null,
-      count: sources.reduce((sum, item) => sum + (item.count || 0), 0),
-      mapped: sources.length > 0,
+      count: count,
+      mapped: sources.length > 0 || isDefinedMapping(column),
+      noAixmData: count === 0,
+      expected: expectedPath(column, feature.aixm),
       hasValue: entries.length > 0,
     };
   });
@@ -725,15 +906,25 @@ function attributeRows(attributes, feature, reverse) {
     : "<th>#</th><th>AIXM path</th><th>AGFS attribute</th><th>Value</th><th class='num'>Values mapped</th><th>Status</th>";
   const body = rows.map((row, index) => {
     const unmapped = reverse && !row.mapped;
+    const noData = reverse && row.mapped && row.noAixmData;
     const status = reverse
       ? (unmapped ? unmappedLabel(row.to)
-        : (row.hasValue ? "mapped" : "no value for this feature"))
+        : (noData ? "defined, no AIXM data"
+          : (row.hasValue ? "mapped" : "no value for this feature")))
       : (row.mapped ? "mapped" : "unmapped");
-    const tone = unmapped ? "no" : (status === "mapped" ? "ok" : "neutral");
+    const tone = unmapped ? "no" : (noData ? "warn"
+      : (status === "mapped" ? "ok" : "neutral"));
+    const aixmCell = row.from
+      ? escapeHtml(row.from)
+      : (row.expected
+        ? "<em title='Expected AIXM mapping'>" + escapeHtml(row.expected) + " (expected)</em>"
+        : "—");
     const cells = reverse
-      ? [escapeHtml(row.to), escapeHtml(row.from || "—")]
+      ? [escapeHtml(row.to), aixmCell]
       : [escapeHtml(row.from), escapeHtml(row.to || "—")];
-    return "<tr" + (unmapped ? " class='unmapped-row'" : "") + "><td class='num'>" + (index + 1) +
+    const rowClass = unmapped ? " class='unmapped-row'"
+      : (noData ? " class='defined-row'" : "");
+    return "<tr" + rowClass + "><td class='num'>" + (index + 1) +
       "</td><td>" + cells[0] + "</td><td>" + cells[1] + "</td><td>" +
       escapeHtml(row.value || "—") + "</td><td class='num'>" + number(row.count) +
       "</td><td><span class='pill " + tone + "'>" + escapeHtml(status) + "</span></td></tr>";
@@ -765,14 +956,17 @@ function aggregateColumnRows(mapping) {
     sources.forEach((entry) => (entry.values || []).forEach(([value, count]) => {
       valueCounts[value] = (valueCounts[value] || 0) + count;
     }));
+    const count = sources.reduce((sum, entry) => sum + (entry.count || 0), 0);
     return {
       to: column,
       from: sources.map((entry) => entry.from).join(" | ") || null,
-      count: sources.reduce((sum, entry) => sum + (entry.count || 0), 0),
+      count: count,
       distinct: Object.keys(valueCounts).length,
       values: Object.entries(valueCounts).sort((a, b) =>
         b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, 8),
-      mapped: sources.length > 0,
+      mapped: sources.length > 0 || isDefinedMapping(column),
+      noAixmData: count === 0,
+      expected: expectedPath(column, mapping.aixm),
     };
   });
 }
@@ -788,14 +982,23 @@ function mappingTable(mapping, reverse) {
     const values = (entry.values || []).map(([value, count]) =>
       escapeHtml(value) + " (" + number(count) + ")").join(", ") || "—";
     const unmapped = reverse && !entry.mapped;
+    const noData = reverse && entry.mapped && entry.noAixmData;
+    const aixmCell = entry.from
+      ? escapeHtml(entry.from)
+      : (entry.expected
+        ? "<em title='Expected AIXM mapping'>" + escapeHtml(entry.expected) + " (expected)</em>"
+        : "—");
     const cells = reverse
-      ? [escapeHtml(entry.to), escapeHtml(entry.from || "—")]
+      ? [escapeHtml(entry.to), aixmCell]
       : [escapeHtml(entry.from), escapeHtml(entry.to)];
     const status = reverse
-      ? "<td><span class='pill " + (unmapped ? "no" : "ok") + "'>" +
-        escapeHtml(unmapped ? unmappedLabel(entry.to) : "mapped") + "</span></td>"
+      ? "<td><span class='pill " + (unmapped ? "no" : (noData ? "warn" : "ok")) + "'>" +
+        escapeHtml(unmapped ? unmappedLabel(entry.to)
+          : (noData ? "defined, no AIXM data" : "mapped")) + "</span></td>"
       : "";
-    return "<tr" + (unmapped ? " class='unmapped-row'" : "") + "><td class='num'>" + (index + 1) +
+    const rowClass = unmapped ? " class='unmapped-row'"
+      : (noData ? " class='defined-row'" : "");
+    return "<tr" + rowClass + "><td class='num'>" + (index + 1) +
       "</td><td>" + cells[0] + "</td><td>" + cells[1] + "</td><td class='num'>" +
       number(entry.count) + "</td><td class='num'>" + number(entry.distinct) +
       "</td><td>" + values + "</td>" + status + "</tr>";
@@ -887,6 +1090,27 @@ $("#mappings-table").innerHTML =
    '<tr><td colspan="6" class="muted">None</td></tr>') + "</tbody>";
 
 const audit = data.audit;
+const relationships = data.relationships || { links: [], warnings: [] };
+$("#relationships").innerHTML =
+  "<h3>Warnings</h3>" + (relationships.warnings.length
+    ? "<ul class='tight'>" + relationships.warnings.map((warning) =>
+      "<li>" + escapeHtml(warning) + "</li>").join("") + "</ul>"
+    : '<p class="muted">None</p>') +
+  "<h3>Links</h3>" + (relationships.links.length
+    ? "<div class='table-wrap'><table><thead><tr><th>AIXM service</th><th>Airspace</th><th>ATS unit</th><th>Status</th></tr></thead><tbody>" +
+      relationships.links.map((link) => {
+        const airspace = (link.airspaceDesignator
+          ? link.airspaceDesignator + " (" + link.airspace + ")"
+          : link.airspace);
+        const tone = link.status === "applied" ? "ok"
+          : (link.status === "dropped" ? "warn" : "no");
+        return "<tr><td>" + escapeHtml(link.service) + "</td><td>" +
+          escapeHtml(airspace) + "</td><td>" + escapeHtml(link.unit || "—") +
+          "</td><td><span class='pill " + tone + "'>" + escapeHtml(link.status) +
+          "</span></td></tr>";
+      }).join("") + "</tbody></table></div>"
+    : '<p class="muted">None</p>');
+
 $("#audit").innerHTML =
   "<h3>Records per AGFS table</h3><div class='table-wrap'><table><thead><tr><th>AGFS type</th><th class='num'>Records</th></tr></thead><tbody>" +
   audit.rows.map((row) => "<tr><td>" + escapeHtml(row.table) + "</td><td class='num'>" +
@@ -1177,17 +1401,23 @@ def normalize_runway_direction_light_system_values(
             values["type"] = value
 
 
-def normalize_runway_centreline_point_values(
+def normalize_elevated_point_values(
     element: ET.Element,
     values: dict[str, object],
 ) -> None:
+    """Copy ElevatedPoint measurements into AGFS ``*_value`` / ``*_uom`` fields."""
     elevated_point = next(
         (candidate for candidate in element.iter() if local_name(candidate.tag) == "ElevatedPoint"),
         None,
     )
     if elevated_point is None:
         return
-    for measurement in ("elevation", "geoidUndulation", "verticalAccuracy"):
+    for measurement in (
+        "elevation",
+        "geoidUndulation",
+        "horizontalAccuracy",
+        "verticalAccuracy",
+    ):
         value_element = next(
             (child for child in elevated_point if local_name(child.tag) == measurement),
             None,
@@ -1201,6 +1431,11 @@ def normalize_runway_centreline_point_values(
         if unit is not None:
             values[f"{measurement}_uom"] = unit
 
+
+def normalize_runway_centreline_point_values(
+    element: ET.Element,
+    values: dict[str, object],
+) -> None:
     role = next(
         (candidate for candidate in element.iter() if local_name(candidate.tag) == "role"),
         None,
@@ -1337,13 +1572,17 @@ def normalize_temporal_values(element: ET.Element, values: dict[str, object]) ->
 
 
 def normalize_airspace_values(element: ET.Element, values: dict[str, object]) -> None:
-    """Copy explicit AIXM Airspace fields into their AGFS destinations."""
+    """Copy explicit AIXM fields into their AGFS destinations."""
     designator = values.get("designatorICAO")
     if designator is not None:
         values["locationIndicatorICAO"] = designator
-    correction = values.get("correctionNumber")
-    if correction is not None:
-        values["lastRevision"] = correction
+
+
+def normalize_last_revision_values(values: dict[str, object]) -> None:
+    """Use the arriving timeSlice's sequenceNumber as AGFS lastRevision."""
+    sequence = values.get("sequenceNumber")
+    if sequence is not None:
+        values["lastRevision"] = sequence
 
 
 def feature_identifier(feature: ET.Element) -> str | None:
@@ -1352,6 +1591,241 @@ def feature_identifier(feature: ET.Element) -> str | None:
         None,
     )
     return identifier or feature.attrib.get(f"{{{GML}}}id")
+
+
+def element_reference(element: ET.Element) -> str | None:
+    """Return the feature UUID referenced by an AIXM property.
+
+    The reference may be expressed as ``xlink:href`` (the usual shape), an
+    inline feature with ``gml:identifier``, or a bare ``gml:id``.
+    """
+    href = element.attrib.get(f"{{{X_LINK}}}href")
+    if href:
+        return reference_value(href)
+    identifier = next(
+        (scalar_text(child) for child in element if local_name(child.tag) == "identifier"),
+        None,
+    )
+    if identifier:
+        return reference_value(identifier)
+    gml_id = element.attrib.get(f"{{{GML}}}id")
+    return reference_value(gml_id) if gml_id else None
+
+
+def unique_references(values) -> list[str]:
+    """Keep the first occurrence of each truthy reference."""
+    return list(dict.fromkeys(value for value in values if value))
+
+
+def collect_air_traffic_control_services(
+    members: list[ET.Element],
+    available: set[str],
+) -> tuple[
+    dict[str, str],
+    list[dict[str, object]],
+    list[dict[str, object]],
+    list[str],
+]:
+    """Resolve AIXM AirTrafficControlService links for AGFS airspace refs.
+
+    AIXM models an air traffic control service as its own feature, linked to an
+    airspace through ``clientAirspace`` and to the providing unit through
+    ``serviceProvider``. AGFS instead stores a single ``ATSUnit`` reference on
+    the airspace (``ATSUnitID`` for special activity airspaces), so multiple
+    services for one airspace have to collapse to one unit reference.
+
+    Returns the selected unit per airspace, the service records used for the
+    report, the individual links with their applied/dropped status and the
+    relationship warnings.
+    """
+    airspace_index: dict[str, dict[str, object]] = {}
+    for feature in members:
+        if local_name(feature.tag) != "Airspace":
+            continue
+        feature_id = feature_identifier(feature)
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        designator = next(
+            (
+                scalar_text(child)
+                for child in time_slice.iter()
+                if local_name(child.tag) == "designator"
+            ),
+            None,
+        )
+        airspace_index[feature_id] = {
+            "table": target_table("Airspace", available, feature),
+            "designator": designator,
+        }
+
+    unit_ids = {
+        feature_id
+        for feature in members
+        if local_name(feature.tag) == "Unit"
+        for feature_id in [feature_identifier(feature)]
+        if feature_id
+    }
+
+    service_records: list[dict[str, object]] = []
+    candidates_by_airspace: dict[str, list[dict[str, object]]] = {}
+    warnings: list[str] = []
+    for feature in members:
+        if local_name(feature.tag) != "AirTrafficControlService":
+            continue
+        service_id = feature_identifier(feature) or feature.attrib.get(f"{{{GML}}}id")
+        if not service_id:
+            warnings.append(
+                "AirTrafficControlService without identifier was ignored."
+            )
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        airspace_ids = unique_references(
+            element_reference(element)
+            for element in time_slice.iter()
+            if local_name(element.tag) == "clientAirspace"
+        )
+        provider_ids = unique_references(
+            element_reference(element)
+            for element in time_slice.iter()
+            if local_name(element.tag) == "serviceProvider"
+        )
+        record: dict[str, object] = {
+            "id": service_id,
+            "time_slice": time_slice,
+            "airspaces": [],
+            "providers": provider_ids,
+        }
+        assert isinstance(record["airspaces"], list)
+        if not airspace_ids:
+            warnings.append(
+                f"AirTrafficControlService {service_id}: no clientAirspace "
+                "reference; association dropped."
+            )
+        if not provider_ids:
+            warnings.append(
+                f"AirTrafficControlService {service_id}: no serviceProvider "
+                "reference; ATSUnit could not be populated."
+            )
+        for provider_id in provider_ids:
+            if unit_ids and provider_id not in unit_ids:
+                warnings.append(
+                    f"AirTrafficControlService {service_id}: serviceProvider "
+                    f"{provider_id} does not match an imported Unit."
+                )
+        for airspace_id in airspace_ids:
+            info = airspace_index.get(airspace_id)
+            if info is None:
+                warnings.append(
+                    f"AirTrafficControlService {service_id}: clientAirspace "
+                    f"{airspace_id} is not an Airspace feature in this dataset; "
+                    "association dropped."
+                )
+                record["airspaces"].append(
+                    {"id": airspace_id, "table": None, "designator": None}
+                )
+                continue
+            table = info["table"]
+            if table is None:
+                warnings.append(
+                    f"AirTrafficControlService {service_id}: airspace "
+                    f"{info['designator'] or airspace_id} ({airspace_id}) has no "
+                    "AGFS target table; association dropped."
+                )
+                record["airspaces"].append(
+                    {
+                        "id": airspace_id,
+                        "table": None,
+                        "designator": info["designator"],
+                    }
+                )
+                continue
+            record["airspaces"].append(
+                {
+                    "id": airspace_id,
+                    "table": table,
+                    "designator": info["designator"],
+                }
+            )
+            for provider_id in provider_ids:
+                candidates_by_airspace.setdefault(airspace_id, []).append(
+                    {
+                        "service": service_id,
+                        "unit": provider_id,
+                        "table": table,
+                        "designator": info["designator"],
+                    }
+                )
+        service_records.append(record)
+
+    selected_units: dict[str, str] = {}
+    links: list[dict[str, object]] = []
+    for airspace_id, candidates in candidates_by_airspace.items():
+        units = unique_references(candidate["unit"] for candidate in candidates)
+        if not units:
+            continue
+        kept = units[0]
+        selected_units[airspace_id] = kept
+        designator = candidates[0]["designator"]
+        if len(units) > 1:
+            detail = ", ".join(
+                f"{candidate['unit']} (service {candidate['service']})"
+                for candidate in candidates
+            )
+            warnings.append(
+                f"{designator or airspace_id} ({airspace_id}): multiple "
+                f"AirTrafficControlService service providers ({detail}); AGFS "
+                f"stores a single ATSUnit reference, kept {kept} and dropped "
+                f"{len(units) - 1}."
+            )
+        for candidate in candidates:
+            unit = candidate["unit"]
+            links.append(
+                {
+                    "service": candidate["service"],
+                    "airspace": airspace_id,
+                    "airspaceDesignator": designator,
+                    "table": candidate["table"],
+                    "unit": unit,
+                    "status": "applied" if unit == kept else "dropped",
+                }
+            )
+    return selected_units, service_records, links, warnings
+
+
+def air_traffic_control_service_mapping(
+    connection: sqlite3.Connection,
+    table: str,
+    element: ET.Element,
+) -> dict[str, str | None]:
+    """Report a control service's fields without importing service attributes.
+
+    Only the two relationship ends reach AGFS; every other AIXM field (call
+    signs, radio communications, availability, routes, ...) is reported as
+    unmapped because AGFS has no destination for it.
+    """
+    columns = table_columns(connection, table)
+    unit_column = next(
+        (name for name in ("ATSUnit", "ATSUnitID") if name in columns),
+        None,
+    )
+    mapping: dict[str, str | None] = {}
+    for path, _ in aixm_field_paths(element):
+        if " > class > " in f" > {path} > ":
+            continue
+        if path.endswith(" > clientAirspace"):
+            mapping[path] = "id" if "id" in columns else None
+        elif path.endswith(" > serviceProvider"):
+            mapping[path] = unit_column
+        else:
+            mapping[path] = None
+    return mapping
 
 
 class AixmGeometryIndex:
@@ -2018,6 +2492,34 @@ def target_table(
     return table if table in available else None
 
 
+def apply_airspace_unit_reference(
+    connection: sqlite3.Connection,
+    table: str,
+    feature_type: str,
+    feature_id: str,
+    values: dict[str, object],
+    airspace_units: dict[str, str] | None,
+) -> str | None:
+    """Copy the ATS unit selected from an AirTrafficControlService link.
+
+    Returns the AGFS column that received the reference, if any, so the report
+    can attribute the value to ``AirTrafficControlService > serviceProvider``.
+    """
+    if feature_type != "Airspace" or not airspace_units:
+        return None
+    unit = airspace_units.get(feature_id)
+    if not unit:
+        return None
+    columns = table_columns(connection, table)
+    column = next(
+        (name for name in ("ATSUnit", "ATSUnitID") if name in columns),
+        None,
+    )
+    if column:
+        values[column] = unit
+    return column
+
+
 def import_feature(
     connection: sqlite3.Connection,
     gpkg: Path,
@@ -2027,6 +2529,7 @@ def import_feature(
     report: MigrationReport | None = None,
     geometry_index: AixmGeometryIndex | None = None,
     owner_state=None,
+    airspace_units: dict[str, str] | None = None,
 ) -> str | None:
     feature_type = local_name(feature.tag)
     table = target_table(feature_type, available, feature)
@@ -2038,8 +2541,10 @@ def import_feature(
     values: dict[str, object] = {"id": feature_id}
     time_slice = next((child for child in feature if local_name(child.tag) == "timeSlice"), feature)
     flatten(time_slice, values)
+    normalize_elevated_point_values(time_slice, values)
     normalize_temporal_values(time_slice, values)
     normalize_limit_values(time_slice, values)
+    normalize_last_revision_values(values)
     if feature_type == "Airspace":
         normalize_airspace_values(time_slice, values)
     if table == "SpecialActivityAirspace":
@@ -2071,6 +2576,11 @@ def import_feature(
         if report is not None
         else {}
     )
+    airspace_unit_column = apply_airspace_unit_reference(
+        connection, table, feature_type, feature_id, values, airspace_units
+    )
+    if airspace_unit_column:
+        mapping["AirTrafficControlService > serviceProvider"] = airspace_unit_column
     values = {key: value for key, value in values.items() if key in table_columns(connection, table)}
     values["id"] = feature_id
     geometry = make_geometry(
@@ -2148,6 +2658,8 @@ def import_nested_light_elements(
 
 
 def main() -> None:
+    global AIXM, MESSAGE
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xml", type=Path, default=DEFAULT_XML)
     parser.add_argument(
@@ -2205,6 +2717,8 @@ def main() -> None:
 
     report_path = (args.report or output.with_suffix(".report.html")).resolve()
     tree = ET.parse(args.xml)
+    AIXM, MESSAGE = detect_aixm_namespaces(tree)
+    print(f"Detected AIXM namespace: {AIXM}", flush=True)
     geometry_index = AixmGeometryIndex([args.xml, *reference_paths])
     report = MigrationReport(args.xml.resolve(), output, schemas)
     table_columns_by_name: dict[str, set[str]] = {}
@@ -2222,6 +2736,19 @@ def main() -> None:
             if child.tag.startswith(f"{{{AIXM}}}")
         ]
         total_features = len(members)
+        relationship_enabled = any(
+            table in available for table in ("ATSAirspace", "SpecialActivityAirspace")
+        )
+        airspace_units: dict[str, str] = {}
+        relationship_services: list[dict[str, object]] = []
+        if relationship_enabled:
+            (
+                airspace_units,
+                relationship_services,
+                relationship_links,
+                relationship_warnings,
+            ) = collect_air_traffic_control_services(members, available)
+            report.record_relationships(relationship_links, relationship_warnings)
         print(f"Processing {total_features} AIXM features...", flush=True)
         for position, feature in enumerate(members, start=1):
             completed = position - 1
@@ -2233,6 +2760,10 @@ def main() -> None:
                     time.perf_counter() - started,
                 )
             feature_type = local_name(feature.tag)
+            # AirTrafficControlService does not become a row: its link feeds
+            # the airspace ATSUnit reference and is recorded separately.
+            if relationship_enabled and feature_type == "AirTrafficControlService":
+                continue
             table = target_table(feature_type, available, feature)
             if table is None:
                 report.record_skip(feature_type)
@@ -2247,6 +2778,7 @@ def main() -> None:
                 report,
                 geometry_index,
                 owner_state,
+                airspace_units,
             )
             if imported_table is None:
                 report.record_skip(feature_type)
@@ -2307,6 +2839,33 @@ def main() -> None:
                     report.record_feature(
                         "VerticalStructurePart", table, part_id, values, part_mapping, geometry
                     )
+        for service in relationship_services:
+            # One mapping report per service/target table keeps "features"
+            # meaning services while still exposing every unmapped AIXM field.
+            service_tables: dict[str, dict[str, object]] = {}
+            for airspace in service["airspaces"]:
+                table = airspace["table"]
+                if table and table not in service_tables:
+                    service_tables[table] = airspace
+            for table, airspace in service_tables.items():
+                unit_column = next(
+                    (
+                        name
+                        for name in ("ATSUnit", "ATSUnitID")
+                        if name in table_columns_by_name.get(table, set())
+                    ),
+                    None,
+                )
+                values: dict[str, object] = {"id": airspace["id"]}
+                if unit_column:
+                    providers = service["providers"]
+                    values[unit_column] = providers[0] if providers else None
+                mapping = air_traffic_control_service_mapping(
+                    connection, table, service["time_slice"]
+                )
+                report.record_relationship(
+                    "AirTrafficControlService", table, values, mapping
+                )
         if total_features == 0 or total_features % 100:
             log_progress(
                 total_features,
