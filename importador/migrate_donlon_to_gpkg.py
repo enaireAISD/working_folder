@@ -62,6 +62,13 @@ AIRSPACE_UNIT_SOURCE_PATH = (
     "AirTrafficControlServiceTimeSlice > serviceProvider"
 )
 
+# AIXM StandMarking links to an AircraftStand through ``markedStand``.  AGFS
+# keeps no StandMarking collection, so the linked feature's identifier and
+# markingICAOStandard are embedded as JSON in AircraftStand.standMarking.
+STAND_MARKING_SOURCE_PATH = (
+    "StandMarking > markedStand + identifier + markingICAOStandard"
+)
+
 STANDARD_AIRSPACE_TYPES = {
         
     "FIR", "A", "ADV", "AIR_TRAFFIC_CONTROLLED_AIRSPACE",
@@ -124,6 +131,7 @@ DEFINED_AGFS_MAPPINGS = {
     },
     # Organisation / vertical structure / marking
     "contact": "contact > ContactInformation",
+    "standMarking": STAND_MARKING_SOURCE_PATH,
     "isMarkingICAOStandard": "markingICAOStandard",
     "guidanceLineMarking_colour": "MarkingElement > colour",
     "guidanceLineMarking_style": "MarkingElement > style",
@@ -450,6 +458,8 @@ def feature_field_mapping(
             elif field == "apronLocation_location" and feature_type == "AircraftStand":
                 apron_paths = [path for path in paths if path.endswith(" > apronLocation")]
                 source_path = apron_paths[0] if apron_paths else "AircraftStand > apronLocation"
+            elif field == "standMarking" and feature_type == "AircraftStand":
+                source_path = STAND_MARKING_SOURCE_PATH
             elif (
                 field in {"slopeAngle_value", "slopeAngle_uom"}
                 and feature_type == "VisualGlideSlopeIndicator"
@@ -3107,6 +3117,83 @@ def apply_aircraft_stand_aerodrome_reference(
     return "associatedAerodrome_locationIndicatorICAO"
 
 
+def collect_stand_markings(
+    members: list[ET.Element],
+) -> tuple[dict[str, list[dict[str, object]]], list[dict[str, object]]]:
+    """Index StandMarking features by the stand they mark via ``markedStand``.
+
+    AGFS has no StandMarking collection, so each linked feature is embedded in
+    ``AircraftStand.standMarking`` as a JSON array of identifier/markingICAOStandard
+    records.  The AIXM YES/NO value is preserved verbatim.  Contributions are
+    returned as well so the report can attribute those values to StandMarking.
+    """
+    markings_by_stand: dict[str, list[dict[str, object]]] = {}
+    contributions: list[dict[str, object]] = []
+    for feature in members:
+        if local_name(feature.tag) != "StandMarking":
+            continue
+        marking_id = element_reference(feature)
+        if not marking_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        stands = unique_references(
+            element_reference(element)
+            for element in time_slice.iter()
+            if local_name(element.tag) == "markedStand"
+        )
+        if not stands:
+            continue
+        marking_standard = next(
+            (
+                scalar_text(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "markingICAOStandard"
+            ),
+            None,
+        )
+        record: dict[str, object] = {"identifier": marking_id}
+        if marking_standard is not None:
+            record["markingICAOStandard"] = marking_standard
+        for stand in stands:
+            records = markings_by_stand.setdefault(stand, [])
+            if record not in records:
+                records.append(record)
+        contributions.append(
+            {
+                "type": "StandMarking",
+                "id": marking_id,
+                "stands": stands,
+                "source": STAND_MARKING_SOURCE_PATH,
+                "records": [dict(record)],
+            }
+        )
+    return markings_by_stand, contributions
+
+
+def apply_aircraft_stand_markings(
+    connection: sqlite3.Connection,
+    table: str,
+    feature_type: str,
+    feature_id: str,
+    values: dict[str, object],
+    stand_markings: dict[str, list[dict[str, object]]] | None,
+) -> str | None:
+    """Write linked StandMarking features into the AGFS JSON column."""
+    if feature_type != "AircraftStand" or not stand_markings:
+        return None
+    records = stand_markings.get(reference_value(feature_id))
+    if not records:
+        return None
+    column = "standMarking"
+    if column not in table_columns(connection, table):
+        return None
+    values[column] = json.dumps(records, ensure_ascii=False)
+    return column
+
+
 def apply_airspace_unit_reference(
     connection: sqlite3.Connection,
     table: str,
@@ -3147,6 +3234,7 @@ def import_feature(
     airspace_units: dict[str, str] | None = None,
     unit_service_callsigns: dict[str, list[dict[str, object]]] | None = None,
     apron_element_indicators: dict[str, str] | None = None,
+    stand_markings: dict[str, list[dict[str, object]]] | None = None,
 ) -> str | None:
     feature_type = local_name(feature.tag)
     table = target_table(feature_type, available, feature)
@@ -3183,10 +3271,14 @@ def import_feature(
         normalize_vertical_structure_values(time_slice, values)
     if feature_type == "GuidanceLineMarking":
         normalize_guidance_line_marking_values(time_slice, values)
+    stand_marking_column = None
     if feature_type == "AircraftStand":
         apron_location = values.get("apronLocation")
         if apron_location is not None:
             values["apronLocation_location"] = apron_location
+        stand_marking_column = apply_aircraft_stand_markings(
+            connection, table, feature_type, feature_id, values, stand_markings
+        )
     if feature_type == "ApproachLightingSystem":
         normalize_approach_lighting_system_values(time_slice, values)
     if feature_type == "VisualGlideSlopeIndicator":
@@ -3221,6 +3313,8 @@ def import_feature(
     )
     if aerodrome_column:
         mapping[AERODROME_INDICATOR_PATH] = aerodrome_column
+    if stand_marking_column:
+        mapping[STAND_MARKING_SOURCE_PATH] = stand_marking_column
     values = {key: value for key, value in values.items() if key in table_columns(connection, table)}
     values["id"] = feature_id
     geometry = make_geometry(
@@ -3419,6 +3513,31 @@ def main() -> None:
         apron_element_indicators = (
             collect_aerodrome_indicators(members) if "AircraftStand" in available else {}
         )
+        stand_markings: dict[str, list[dict[str, object]]] = {}
+        stand_marking_contributions: list[dict[str, object]] = []
+        if "AircraftStand" in available:
+            stand_markings, stand_marking_contributions = collect_stand_markings(members)
+        aircraft_stand_ids = {
+            feature_id
+            for feature in members
+            if local_name(feature.tag) == "AircraftStand"
+            for feature_id in [feature_identifier(feature)]
+            if feature_id
+        }
+        stand_marking_column = (
+            "standMarking"
+            if "standMarking" in table_columns_by_name.get("AircraftStand", set())
+            else None
+        )
+        reported_stand_markings = [
+            contribution
+            for contribution in stand_marking_contributions
+            if stand_marking_column
+            and any(stand in aircraft_stand_ids for stand in contribution["stands"])
+        ]
+        reported_stand_marking_ids = {
+            str(contribution["id"]) for contribution in reported_stand_markings
+        }
         print(f"Processing {total_features} AIXM features...", flush=True)
         for position, feature in enumerate(members, start=1):
             completed = position - 1
@@ -3437,8 +3556,17 @@ def main() -> None:
             table = target_table(feature_type, available, feature)
             if table is None:
                 # Service descendants that only feed ATSUnit.service_callSign
-                # are reported as relationships below, not as skipped features.
-                if feature_type not in reported_service_types:
+                # and linked StandMarking features are reported as
+                # relationships below, not as skipped features.
+                marking_id = element_reference(feature)
+                reported_as_relationship = (
+                    feature_type in reported_service_types
+                    or (
+                        feature_type == "StandMarking"
+                        and marking_id in reported_stand_marking_ids
+                    )
+                )
+                if not reported_as_relationship:
                     report.record_skip(feature_type)
                 continue
             owner_state = geometry_index.state_for(feature)
@@ -3454,6 +3582,7 @@ def main() -> None:
                 airspace_units,
                 unit_service_callsigns,
                 apron_element_indicators,
+                stand_markings,
             )
             if imported_table is None:
                 report.record_skip(feature_type)
@@ -3521,6 +3650,15 @@ def main() -> None:
             mapping = {str(contribution["source"]): callsign_column}
             report.record_relationship(
                 str(contribution["type"]), "ATSUnit", values, mapping
+            )
+        for contribution in reported_stand_markings:
+            records = contribution["records"]
+            assert isinstance(records, list)
+            assert stand_marking_column is not None
+            values = {stand_marking_column: json.dumps(records, ensure_ascii=False)}
+            mapping = {str(contribution["source"]): stand_marking_column}
+            report.record_relationship(
+                str(contribution["type"]), "AircraftStand", values, mapping
             )
         for service in relationship_services:
             # One mapping report per service/target table keeps "features"
