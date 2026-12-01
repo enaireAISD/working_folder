@@ -50614,6 +50614,14 @@ Editorial note: this license is an instance of the BSD license template as provi
                             <aixm:type>FLOOD</aixm:type>
                             <aixm:location>
                                 <aixm:ElevatedPoint srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID_DCH_01_24_2023_N_250">
+																		<aixm:elevation uom="M">150</aixm:elevation>
+							<!-- geoidUndulation not required by PANS-AIM -->
+							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
+							<!-- verticalDatum required by PANS-AIM Table A6-2 "Vertical reference system" -->
+							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+							<!-- verticalAccuracy required by PANS-AIM Table A6-2 -->
+							<aixm:verticalAccuracy uom="M">30</aixm:verticalAccuracy>
+							<aixm:horizontalAccuracy uom="M">3</aixm:horizontalAccuracy>
                                     <gml:pos>52.378338606 -31.922727846</gml:pos>
                                 </aixm:ElevatedPoint>
                             </aixm:location>

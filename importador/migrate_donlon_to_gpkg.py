@@ -2071,6 +2071,40 @@ def normalize_temporal_values(element: ET.Element, values: dict[str, object]) ->
                 values[end_field] = scalar_text(child)
 
 
+def normalize_nested_light_element_temporal_values(
+    parent_time_slice: ET.Element,
+    values: dict[str, object],
+) -> None:
+    """Copy temporal properties from the enclosing light-system timeSlice."""
+    normalize_temporal_values(parent_time_slice, values)
+
+    interpretation = next(
+        (
+            candidate
+            for candidate in parent_time_slice.iter()
+            if local_name(candidate.tag) == "interpretation"
+        ),
+        None,
+    )
+    if interpretation is not None:
+        value = scalar_text(interpretation)
+        if value is not None:
+            values["interpretation"] = value
+
+    sequence_number = next(
+        (
+            candidate
+            for candidate in parent_time_slice.iter()
+            if local_name(candidate.tag) == "sequenceNumber"
+        ),
+        None,
+    )
+    if sequence_number is not None:
+        value = scalar_text(sequence_number)
+        if value is not None:
+            values["lastRevision"] = value
+
+
 def normalize_airspace_values(element: ET.Element, values: dict[str, object]) -> None:
     """Copy explicit AIXM fields into their AGFS destinations."""
     designator = values.get("designatorICAO")
@@ -3704,7 +3738,7 @@ def import_nested_light_elements(
             continue
         values: dict[str, object] = {"id": light_id, "lightSystemID": parent_id}
         flatten(light_element, values)
-        normalize_temporal_values(time_slice, values)
+        normalize_nested_light_element_temporal_values(time_slice, values)
         values["lightSystemID"] = parent_id
         mapping = (
             feature_field_mapping(
@@ -3717,6 +3751,39 @@ def import_nested_light_elements(
             )
             if report is not None
             else {}
+        )
+        parent_type = local_name(parent_feature.tag)
+        parent_slice_name = local_name(inner_time_slice.tag)
+        parent_base = f"{parent_type} > timeSlice > {parent_slice_name}"
+        parent_temporal_destinations = {
+            "startValidity",
+            "endValidity",
+            "startEntityLifetime",
+            "endEntityLifetime",
+            "interpretation",
+            "lastRevision",
+        }
+        for source in [
+            source
+            for source, destination in mapping.items()
+            if destination in parent_temporal_destinations
+        ]:
+            del mapping[source]
+        mapping.update(
+            {
+                f"{parent_base} > validTime > TimePeriod > beginPosition":
+                    "startValidity",
+                f"{parent_base} > validTime > TimePeriod > endPosition":
+                    "endValidity",
+                f"{parent_base} > featureLifetime > TimePeriod > beginPosition":
+                    "startEntityLifetime",
+                f"{parent_base} > featureLifetime > TimePeriod > endPosition":
+                    "endEntityLifetime",
+                f"{parent_base} > interpretation":
+                    "interpretation",
+                f"{parent_base} > sequenceNumber":
+                    "lastRevision",
+            }
         )
         values = {
             key: value
