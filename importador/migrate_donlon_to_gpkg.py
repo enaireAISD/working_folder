@@ -53,6 +53,15 @@ FEATURE_TABLES = {
     "VerticalStructure": "Obstacle",
 }
 
+# Canonical AIXM source of an airspace's ATSUnit reference.  The value is
+# resolved from AirTrafficControlService > serviceProvider but is written to
+# the airspace row, so both report records must use the same fully-qualified
+# path to avoid duplicate/misleading mappings in the dashboard.
+AIRSPACE_UNIT_SOURCE_PATH = (
+    "AirTrafficControlService > timeSlice > "
+    "AirTrafficControlServiceTimeSlice > serviceProvider"
+)
+
 STANDARD_AIRSPACE_TYPES = {
         
     "FIR", "A", "ADV", "AIR_TRAFFIC_CONTROLLED_AIRSPACE",
@@ -103,8 +112,8 @@ DEFINED_AGFS_MAPPINGS = {
     "upperLimit_specialHeightValue": "AirspaceVolume > upperLimit",
     "lowerLimit_specialHeightValue": "AirspaceVolume > lowerLimit",
     # Airspace <-> ATS unit relationship (AirTrafficControlService)
-    "ATSUnit": "AirTrafficControlService > serviceProvider",
-    "ATSUnitID": "AirTrafficControlService > serviceProvider",
+    "ATSUnit": AIRSPACE_UNIT_SOURCE_PATH,
+    "ATSUnitID": AIRSPACE_UNIT_SOURCE_PATH,
     # Unit callsign/radio data comes from any AIXM *Service feature whose
     # serviceProvider points at the unit.
     "service_callSign": {
@@ -741,6 +750,10 @@ HTML_REPORT_TEMPLATE = r"""<!doctype html>
           border-radius: 999px; padding: 3px 10px; margin: 2px 4px 2px 0;
           cursor: pointer; font-size: 12px; }
   .chip:hover { background: #24527d; }
+  .link-btn { border: 0; background: transparent; color: var(--accent); cursor: pointer;
+              padding: 0; font: inherit; text-align: left; text-decoration: underline;
+              text-underline-offset: 2px; }
+  .link-btn:hover { color: #8be3ff; }
   .btn { border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
          border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
   .btn:hover { border-color: var(--accent); }
@@ -799,13 +812,13 @@ HTML_REPORT_TEMPLATE = r"""<!doctype html>
 
   <section class="panel">
     <h2>Imported features by AGFS type (where they came from)</h2>
-    <p class="muted">Click an AIXM source chip to inspect its attribute mapping.</p>
+    <p class="muted">Click an AGFS type to see its fields and where they came from in AIXM.</p>
     <div class="table-wrap"><table id="by-agfs"></table></div>
   </section>
 
   <section class="panel">
     <h2>Imported features by AIXM type (where they were mapped)</h2>
-    <p class="muted">Click an AGFS target chip to inspect its attribute mapping.</p>
+    <p class="muted">Click an AIXM type to see its attributes and where they were mapped in AGFS.</p>
     <div class="table-wrap"><table id="by-aixm"></table></div>
   </section>
 
@@ -885,23 +898,34 @@ $("#cards").innerHTML = [
 
 $("#by-agfs").innerHTML =
   "<thead><tr><th>AGFS type</th><th class='num'>Features</th><th>Imported from AIXM</th></tr></thead><tbody>" +
-  (data.byAgfs.map((row) =>
-    "<tr><td><strong>" + escapeHtml(row.type) + "</strong></td><td class='num'>" +
-    number(row.total) + "</td><td>" + row.sources.map((source) =>
-      '<button class="chip" data-mapping data-aixm="' + escapeHtml(source.type) +
-      '" data-agfs="' + escapeHtml(row.type) + '">' + escapeHtml(source.type) +
-      ": " + number(source.count) + "</button>").join("") + "</td></tr>").join("") ||
-   '<tr><td colspan="3" class="muted">None</td></tr>') + "</tbody>";
+  (data.byAgfs.map((row) => {
+    const label = "<strong>" + escapeHtml(row.type) + "</strong>";
+    const cell = row.sources.length
+      ? '<button class="link-btn" data-mapping data-agfs="' + escapeHtml(row.type) +
+        '" data-dir="reverse">' + label + "</button>"
+      : label;
+    return "<tr><td>" + cell + "</td><td class='num'>" +
+      number(row.total) + "</td><td>" + row.sources.map((source) =>
+        '<button class="chip" data-mapping data-aixm="' + escapeHtml(source.type) +
+        '" data-agfs="' + escapeHtml(row.type) + '" data-dir="forward">' + escapeHtml(source.type) +
+        ": " + number(source.count) + "</button>").join("") + "</td></tr>";
+  }).join("") || '<tr><td colspan="3" class="muted">None</td></tr>') + "</tbody>";
 
 $("#by-aixm").innerHTML =
   "<thead><tr><th>AIXM type</th><th class='num'>Features</th><th>Mapped to AGFS</th></tr></thead><tbody>" +
-  (data.byAixm.map((row) =>
-    "<tr><td><strong>" + escapeHtml(row.type) + "</strong></td><td class='num'>" +
-    number(row.total) + "</td><td>" + row.targets.map((target) =>
-      '<button class="chip" data-mapping data-aixm="' + escapeHtml(row.type) +
-      '" data-agfs="' + escapeHtml(target.type) + '">' + escapeHtml(target.type) +
-      ": " + number(target.count) + "</button>").join("") + "</td></tr>").join("") ||
-   '<tr><td colspan="3" class="muted">None</td></tr>') + "</tbody>";
+  (data.byAixm.map((row) => {
+    const primary = row.targets[0];
+    const label = "<strong>" + escapeHtml(row.type) + "</strong>";
+    const cell = primary
+      ? '<button class="link-btn" data-mapping data-aixm="' + escapeHtml(row.type) +
+        '" data-agfs="' + escapeHtml(primary.type) + '" data-dir="forward">' + label + "</button>"
+      : label;
+    return "<tr><td>" + cell + "</td><td class='num'>" +
+      number(row.total) + "</td><td>" + row.targets.map((target) =>
+        '<button class="chip" data-mapping data-aixm="' + escapeHtml(row.type) +
+        '" data-agfs="' + escapeHtml(target.type) + '" data-dir="forward">' + escapeHtml(target.type) +
+        ": " + number(target.count) + "</button>").join("") + "</td></tr>";
+  }).join("") || '<tr><td colspan="3" class="muted">None</td></tr>') + "</tbody>";
 
 const definedColumns = data.definedColumns || {};
 const globallyMappedColumns = new Set([
@@ -914,15 +938,12 @@ const expectedPath = (column, aixmType) => {
   if (path && typeof path === "object") {
     path = path[aixmType] || Object.values(path)[0] || null;
   }
-  if (path && path.includes("<TimeSlice>")) {
-    path = path.replace("<TimeSlice>", (aixmType || "Feature") + "TimeSlice");
+  if (typeof path !== "string") return null;
+  path = path.replace(/<Feature>/g, aixmType || "Feature");
+  if (path.includes("<TimeSlice>")) {
+    path = path.replace(/<TimeSlice>/g, (aixmType || "Feature") + "TimeSlice");
   }
-  if (path) return path;
-  for (const item of data.mappings) {
-    const entry = item.mapped.find((candidate) => candidate.to === column);
-    if (entry) return entry.from;
-  }
-  return null;
+  return path;
 };
 
 function unmappedLabel(column) {
@@ -1016,67 +1037,181 @@ function showFeature(index) {
   openModal("Feature " + feature.id);
 }
 
-function aggregateColumnRows(mapping) {
-  return mapping.columns.map((column) => {
-    const sources = mapping.mapped.filter((item) => item.to === column);
-    const valueCounts = {};
-    sources.forEach((entry) => (entry.values || []).forEach(([value, count]) => {
-      valueCounts[value] = (valueCounts[value] || 0) + count;
-    }));
-    const count = sources.reduce((sum, entry) => sum + (entry.count || 0), 0);
-    return {
-      to: column,
-      from: sources.map((entry) => entry.from).join(" | ") || null,
-      count: count,
-      distinct: Object.keys(valueCounts).length,
-      values: Object.entries(valueCounts).sort((a, b) =>
-        b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, 8),
-      mapped: sources.length > 0 || isDefinedMapping(column),
-      noAixmData: count === 0,
-      expected: expectedPath(column, mapping.aixm),
-    };
+function aggregateColumnRows(mapping, populatedOnly) {
+  const grouped = new Map();
+  mapping.mapped.forEach((entry) => {
+    if (!entry.to || (populatedOnly && !entry.count)) return;
+    const key = entry.to;
+    const fromPath = fullAixmPath(entry.from, mapping.aixm);
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        to: entry.to,
+        froms: new Set(),
+        valueCounts: {},
+        count: 0,
+        mapped: true,
+        expected: null,
+      });
+    }
+    const g = grouped.get(key);
+    if (fromPath) g.froms.add(fromPath);
+    (entry.values || []).forEach(([value, uses]) => {
+      g.valueCounts[value] = (g.valueCounts[value] || 0) + (uses || 0);
+    });
+    g.count += entry.count || 0;
   });
+  if (!populatedOnly) {
+    mapping.columns.forEach((column) => {
+      if (grouped.has(column)) return;
+      grouped.set(column, {
+        to: column,
+        froms: new Set(),
+        valueCounts: {},
+        count: 0,
+        mapped: false,
+        expected: expectedPath(column, mapping.aixm),
+      });
+    });
+  }
+  const rows = [];
+  grouped.forEach((g) => {
+    const values = Object.entries(g.valueCounts)
+      .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
+      .slice(0, 8);
+    const from = [...g.froms].join(" | ") || null;
+    rows.push({
+      to: g.to,
+      from: from,
+      count: g.count,
+      distinct: Object.keys(g.valueCounts).length,
+      values: values,
+      mapped: !!from || g.count > 0 || !!g.expected,
+      noAixmData: g.count === 0 && !!g.expected,
+      expected: null,
+    });
+  });
+  return rows;
+}
+
+function fullAixmPath(path, aixmType) {
+  if (!path) return null;
+  // Paths that already contain a timeSlice are fully qualified from the AIXM
+  // feature root (possibly a different feature that supplies the value).
+  if (path.includes(" > timeSlice > ")) return path;
+  if (path.startsWith(aixmType + " > ") || path === aixmType) return path;
+  return aixmType + " > " + path;
 }
 
 function mappingTable(mapping, reverse) {
-  const rows = [...(reverse ? aggregateColumnRows(mapping) : mapping.mapped)].sort((a, b) => reverse
-    ? String(a.to).localeCompare(String(b.to))
-    : String(a.from).localeCompare(String(b.from)) || String(a.to).localeCompare(String(b.to)));
+  const rows = reverse
+    ? aggregateColumnRows(mapping, false).sort((a, b) => String(a.to).localeCompare(String(b.to)))
+    : [
+        ...aggregateColumnRows(mapping, true),
+        ...mapping.unmapped.map((entry) => ({
+          ...entry,
+          from: fullAixmPath(entry.from, mapping.aixm),
+          to: null,
+          mapped: false,
+          noAixmData: false,
+        })),
+      ].sort((a, b) => String(a.from || "").localeCompare(String(b.from || "")) || String(a.to || "").localeCompare(String(b.to || "")));
   const head = reverse
     ? "<th>#</th><th>AGFS attribute</th><th>AIXM path</th><th class='num'>Values mapped</th><th class='num'>Distinct values</th><th>Top values</th><th>Status</th>"
-    : "<th>#</th><th>AIXM path</th><th>AGFS attribute</th><th class='num'>Values mapped</th><th class='num'>Distinct values</th><th>Top values</th>";
+    : "<th>#</th><th>AIXM path</th><th>AGFS feature</th><th>AGFS attribute</th><th class='num'>Values mapped</th><th class='num'>Distinct values</th><th>Top values</th><th>Status</th>";
   const body = rows.map((entry, index) => {
     const values = (entry.values || []).map(([value, count]) =>
       escapeHtml(value) + " (" + number(count) + ")").join(", ") || "—";
-    const unmapped = reverse && !entry.mapped;
+    const unmapped = reverse ? !entry.mapped : !entry.to;
     const noData = reverse && entry.mapped && entry.noAixmData;
-    const aixmCell = entry.from
-      ? escapeHtml(entry.from)
-      : (entry.expected
-        ? "<em title='Expected AIXM mapping'>" + escapeHtml(entry.expected) + " (expected)</em>"
-        : "—");
+    const rawPath = fullAixmPath(entry.from || entry.expected, mapping.aixm);
+    const aixmCell = rawPath ? escapeHtml(rawPath) : "—";
+    const statusLabel = unmapped
+      ? (reverse ? unmappedLabel(entry.to) : "unmapped")
+      : (noData ? "defined, no AIXM data" : "mapped");
+    const tone = unmapped ? "no" : (noData ? "warn" : "ok");
+    const status = "<td><span class='pill " + tone + "'>" + escapeHtml(statusLabel) + "</span></td>";
+    const rowClass = unmapped ? " class='unmapped-row'" : (noData ? " class='defined-row'" : "");
     const cells = reverse
       ? [escapeHtml(entry.to), aixmCell]
-      : [escapeHtml(entry.from), escapeHtml(entry.to)];
-    const status = reverse
-      ? "<td><span class='pill " + (unmapped ? "no" : (noData ? "warn" : "ok")) + "'>" +
-        escapeHtml(unmapped ? unmappedLabel(entry.to)
-          : (noData ? "defined, no AIXM data" : "mapped")) + "</span></td>"
-      : "";
-    const rowClass = unmapped ? " class='unmapped-row'"
-      : (noData ? " class='defined-row'" : "");
+      : [escapeHtml(rawPath || entry.from || "—"), escapeHtml(mapping.agfs), unmapped ? "—" : escapeHtml(entry.to)];
     return "<tr" + rowClass + "><td class='num'>" + (index + 1) +
-      "</td><td>" + cells[0] + "</td><td>" + cells[1] + "</td><td class='num'>" +
+      "</td><td>" + cells.join("</td><td>") + "</td><td class='num'>" +
       number(entry.count) + "</td><td class='num'>" + number(entry.distinct) +
       "</td><td>" + values + "</td>" + status + "</tr>";
   }).join("");
-  const colspan = reverse ? 7 : 6;
+  const colspan = reverse ? 7 : 8;
   return "<div class='table-wrap'><table><thead><tr>" + head +
     "</tr></thead><tbody>" + (body || '<tr><td colspan="' + colspan +
     '" class="muted">None</td></tr>') + "</tbody></table></div>";
 }
 
-function showMapping(aixm, agfs) {
+function showMapping(aixm, agfs, dir) {
+  const reverse = dir === "reverse";
+  const onlyDir = dir === "forward" || dir === "reverse";
+
+  if (reverse && !aixm && agfs) {
+    const mappings = data.mappings.filter((item) => item.agfs === agfs);
+    const aixmTypes = [...new Set(mappings.map((item) => item.aixm))].sort();
+    const info = [
+      ["AGFS type", agfs],
+      ["AIXM types", aixmTypes.join(", ") || "—"],
+      ["Features", mappings.reduce((sum, item) => sum + (item.features || 0), 0)],
+    ].map(([label, value]) => "<div><span>" + label + "</span>" + escapeHtml(value) + "</div>").join("");
+    const byAttr = new Map();
+    mappings.forEach((mapping) => {
+      aggregateColumnRows(mapping, false).forEach((row) => {
+        if (!byAttr.has(row.to)) {
+          byAttr.set(row.to, {
+            ...row,
+            froms: new Set(row.from ? row.from.split(" | ") : []),
+            valueCounts: {},
+            hasExpected: !!row.noAixmData,
+          });
+        }
+        const g = byAttr.get(row.to);
+        if (row.from) row.from.split(" | ").forEach((p) => g.froms.add(p));
+        (row.values || []).forEach(([value, uses]) => {
+          g.valueCounts[value] = (g.valueCounts[value] || 0) + (uses || 0);
+        });
+        g.count += row.count || 0;
+        g.hasExpected = g.hasExpected || !!row.noAixmData;
+      });
+    });
+    const rows = [...byAttr.values()].map((g) => {
+      const values = Object.entries(g.valueCounts)
+        .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
+        .slice(0, 8);
+      return {
+        to: g.to,
+        from: [...g.froms].join(" | ") || null,
+        count: g.count,
+        distinct: Object.keys(g.valueCounts).length,
+        values,
+        mapped: g.froms.size > 0 || g.count > 0 || g.hasExpected,
+        noAixmData: g.count === 0 && g.hasExpected,
+      };
+    }).sort((a, b) => String(a.to).localeCompare(String(b.to)));
+    const body = rows.map((entry, index) => {
+      const values = (entry.values || []).map(([value, count]) =>
+        escapeHtml(value) + " (" + number(count) + ")").join(", ") || "—";
+      const unmapped = !entry.mapped;
+      const noData = entry.mapped && entry.noAixmData;
+      const statusLabel = unmapped ? unmappedLabel(entry.to) : (noData ? "defined, no AIXM data" : "mapped");
+      const tone = unmapped ? "no" : (noData ? "warn" : "ok");
+      return "<tr" + (unmapped ? " class='unmapped-row'" : (noData ? " class='defined-row'" : "")) +
+        "><td class='num'>" + (index + 1) + "</td><td>" + escapeHtml(entry.to) +
+        "</td><td>" + (entry.from ? escapeHtml(entry.from) : "—") +
+        "</td><td class='num'>" + number(entry.count) + "</td><td class='num'>" + number(entry.distinct) +
+        "</td><td>" + values + "</td><td><span class='pill " + tone + "'>" + escapeHtml(statusLabel) + "</span></td></tr>";
+    }).join("");
+    const table = "<div class='table-wrap'><table><thead><tr>" +
+      "<th>#</th><th>AGFS attribute</th><th>AIXM path</th><th class='num'>Values mapped</th><th class='num'>Distinct values</th><th>Top values</th><th>Status</th>" +
+      "</tr></thead><tbody>" + (body || '<tr><td colspan="7" class="muted">None</td></tr>') + "</tbody></table></div>";
+    $("#modal-body").innerHTML = "<div class='meta-grid'>" + info + "</div>" + table;
+    openModal("Mapping AGFS from AIXM");
+    return;
+  }
+
   const mapping = data.mappings.find((item) => item.aixm === aixm && item.agfs === agfs);
   if (!mapping) return;
   const info = [
@@ -1086,20 +1221,21 @@ function showMapping(aixm, agfs) {
     ["Unmapped AIXM fields", mapping.unmapped.length],
     ["Unmapped AGFS attributes", mapping.unmappedColumns.length],
   ].map(([label, value]) => "<div><span>" + label + "</span>" + escapeHtml(value) + "</div>").join("");
-  let html = "<div class='meta-grid'>" + info + "</div>" +
-    "<div class='tabs'><button class='tab active' data-dir='forward'>AIXM &rarr; AGFS</button>" +
-    "<button class='tab' data-dir='reverse'>AGFS &rarr; AIXM</button></div>" +
-    "<div data-panel='forward'>" + mappingTable(mapping, false) + "</div>" +
-    "<div data-panel='reverse' class='hidden'>" + mappingTable(mapping, true) + "</div>" +
-    "<h3>AIXM fields not imported</h3>" +
-    (mapping.unmapped.length
-      ? "<div class='table-wrap'><table><thead><tr><th>#</th><th>AIXM path</th><th class='num'>Seen in features</th></tr></thead><tbody>" +
-        mapping.unmapped.map((entry, index) => "<tr><td class='num'>" + (index + 1) +
-          "</td><td>" + escapeHtml(entry.from) + "</td><td class='num'>" +
-          number(entry.count) + "</td></tr>").join("") + "</tbody></table></div>"
-      : '<p class="muted">None</p>');
+  const tabs = onlyDir
+    ? "<div class='tabs'><button class='tab active' data-dir='" + dir + "'>" +
+      (reverse ? "AGFS &rarr; AIXM" : "AIXM &rarr; AGFS") + "</button></div>"
+    : "<div class='tabs'><button class='tab" + (reverse ? "" : " active") + "' data-dir='forward'>AIXM &rarr; AGFS</button>" +
+      "<button class='tab" + (reverse ? " active" : "") + "' data-dir='reverse'>AGFS &rarr; AIXM</button></div>";
+  let html = "<div class='meta-grid'>" + info + "</div>";
+  if (onlyDir) {
+    html += mappingTable(mapping, reverse);
+  } else {
+    html += tabs +
+      "<div data-panel='forward'" + (reverse ? " class='hidden'" : "") + ">" + mappingTable(mapping, false) + "</div>" +
+      "<div data-panel='reverse'" + (reverse ? "" : " class='hidden'") + ">" + mappingTable(mapping, true) + "</div>";
+  }
   $("#modal-body").innerHTML = html;
-  openModal("Mapping " + aixm + " → " + agfs);
+  openModal(reverse ? "Mapping AGFS from AIXM" : ("Mapping " + aixm + " → " + agfs));
 }
 
 function openModal(title) {
@@ -1115,7 +1251,7 @@ document.addEventListener("keydown", (event) => {
 });
 document.addEventListener("click", (event) => {
   const chip = event.target.closest("[data-mapping]");
-  if (chip) { showMapping(chip.dataset.aixm, chip.dataset.agfs); return; }
+  if (chip) { showMapping(chip.dataset.aixm, chip.dataset.agfs, chip.dataset.dir); return; }
   const feature = event.target.closest("[data-feature]");
   if (feature) { showFeature(Number(feature.dataset.feature)); return; }
   const tab = event.target.closest("[data-dir]");
@@ -2005,6 +2141,23 @@ SERVICE_CALLSIGN_SOURCE = (
 )
 
 
+def service_callsign_source(service_type: str, time_slice: ET.Element) -> str:
+    """Fully-qualified AIXM source of a Service's call sign and channels."""
+    slice_type = next(
+        (
+            local_name(child.tag)
+            for child in time_slice
+            if local_name(child.tag).endswith("TimeSlice")
+        ),
+        f"{service_type}TimeSlice",
+    )
+    base = f"{service_type} > timeSlice > {slice_type}"
+    return (
+        f"{base} > call-sign > CallsignDetail "
+        f"+ {base} > radioCommunication > RadioCommunicationChannel"
+    )
+
+
 def radio_communication_channels(
     members: list[ET.Element],
 ) -> dict[str, list[str]]:
@@ -2068,7 +2221,7 @@ def service_call_sign_details(time_slice: ET.Element) -> list[dict[str, str]]:
 
 def collect_unit_service_callsigns(
     members: list[ET.Element],
-) -> dict[str, list[dict[str, object]]]:
+) -> tuple[dict[str, list[dict[str, object]]], list[dict[str, object]]]:
     """Map each Unit UUID to the call-sign records of its Services.
 
     Every AIXM feature whose type ends in ``Service`` is treated as a member of
@@ -2078,9 +2231,13 @@ def collect_unit_service_callsigns(
     call sign/language and every ``radioCommunication`` link is resolved to the
     referenced channel's frequencies. The resulting list is what AGFS stores as
     the ``service_callSign`` JSON string on ``ATSUnit``.
+
+    Also returns one report contribution per Service feature so the dashboard
+    can attribute those values to the concrete Service descendant type.
     """
     channels = radio_communication_channels(members)
     callsigns_by_unit: dict[str, list[dict[str, object]]] = {}
+    contributions: list[dict[str, object]] = []
     for feature in members:
         service_type = local_name(feature.tag)
         if not service_type.endswith("Service"):
@@ -2105,6 +2262,7 @@ def collect_unit_service_callsigns(
             if channel:
                 frequencies.extend(channel)
         frequencies = unique_references(frequencies)
+        service_records: list[dict[str, object]] = []
         for provider in providers:
             records = callsigns_by_unit.setdefault(provider, [])
             for detail in details:
@@ -2116,7 +2274,21 @@ def collect_unit_service_callsigns(
                     record["language"] = detail["language"]
                 if record not in records:
                     records.append(record)
-    return callsigns_by_unit
+                if record not in service_records:
+                    service_records.append(record)
+        if service_records:
+            contributions.append(
+                {
+                    "type": service_type,
+                    "id": feature_identifier(feature)
+                    or feature.attrib.get(f"{{{GML}}}id")
+                    or service_type,
+                    "providers": providers,
+                    "source": service_callsign_source(service_type, time_slice),
+                    "records": service_records,
+                }
+            )
+    return callsigns_by_unit, contributions
 
 
 def apply_unit_service_callsign(
@@ -2946,7 +3118,7 @@ def apply_airspace_unit_reference(
     """Copy the ATS unit selected from an AirTrafficControlService link.
 
     Returns the AGFS column that received the reference, if any, so the report
-    can attribute the value to ``AirTrafficControlService > serviceProvider``.
+    can attribute the value to ``AIRSPACE_UNIT_SOURCE_PATH``.
     """
     if feature_type != "Airspace" or not airspace_units:
         return None
@@ -3028,7 +3200,14 @@ def import_feature(
     if feature_type == "RunwayCentrelinePoint":
         normalize_runway_centreline_point_values(time_slice, values)
     mapping = (
-        feature_field_mapping(connection, table, time_slice, values, feature_type)
+        feature_field_mapping(
+            connection,
+            table,
+            time_slice,
+            values,
+            feature_type,
+            path_prefix=f"{feature_type} > timeSlice",
+        )
         if report is not None
         else {}
     )
@@ -3036,7 +3215,7 @@ def import_feature(
         connection, table, feature_type, feature_id, values, airspace_units
     )
     if airspace_unit_column:
-        mapping["AirTrafficControlService > serviceProvider"] = airspace_unit_column
+        mapping[AIRSPACE_UNIT_SOURCE_PATH] = airspace_unit_column
     aerodrome_column = apply_aircraft_stand_aerodrome_reference(
         feature_type, values, apron_element_indicators
     )
@@ -3074,7 +3253,7 @@ def import_nested_light_elements(
         (child for child in time_slice if local_name(child.tag).endswith("TimeSlice")),
         time_slice,
     )
-    path_prefix = f"timeSlice > {local_name(inner_time_slice.tag)} > element"
+    path_prefix = f"{local_name(parent_feature.tag)} > timeSlice > {local_name(inner_time_slice.tag)} > element"
     for light_element in time_slice.iter():
         if local_name(light_element.tag) != "LightElement":
             continue
@@ -3210,9 +3389,33 @@ def main() -> None:
                 relationship_warnings,
             ) = collect_air_traffic_control_services(members, available)
             report.record_relationships(relationship_links, relationship_warnings)
-        unit_service_callsigns = (
-            collect_unit_service_callsigns(members) if "ATSUnit" in available else {}
+        unit_service_callsigns: dict[str, list[dict[str, object]]] = {}
+        service_callsign_contributions: list[dict[str, object]] = []
+        if "ATSUnit" in available:
+            unit_service_callsigns, service_callsign_contributions = (
+                collect_unit_service_callsigns(members)
+            )
+        unit_ids = {
+            feature_id
+            for feature in members
+            if local_name(feature.tag) == "Unit"
+            for feature_id in [feature_identifier(feature)]
+            if feature_id
+        }
+        callsign_column = (
+            "service_callSign"
+            if "service_callSign" in table_columns_by_name.get("ATSUnit", set())
+            else None
         )
+        reported_service_callsigns = [
+            contribution
+            for contribution in service_callsign_contributions
+            if callsign_column
+            and any(provider in unit_ids for provider in contribution["providers"])
+        ]
+        reported_service_types = {
+            str(contribution["type"]) for contribution in reported_service_callsigns
+        }
         apron_element_indicators = (
             collect_aerodrome_indicators(members) if "AircraftStand" in available else {}
         )
@@ -3233,7 +3436,10 @@ def main() -> None:
                 continue
             table = target_table(feature_type, available, feature)
             if table is None:
-                report.record_skip(feature_type)
+                # Service descendants that only feed ATSUnit.service_callSign
+                # are reported as relationships below, not as skipped features.
+                if feature_type not in reported_service_types:
+                    report.record_skip(feature_type)
                 continue
             owner_state = geometry_index.state_for(feature)
             imported_table = import_feature(
@@ -3308,6 +3514,14 @@ def main() -> None:
                     report.record_feature(
                         "VerticalStructurePart", table, part_id, values, part_mapping, geometry
                     )
+        for contribution in reported_service_callsigns:
+            records = contribution["records"]
+            assert isinstance(records, list)
+            values = {callsign_column: json.dumps(records, ensure_ascii=False)}
+            mapping = {str(contribution["source"]): callsign_column}
+            report.record_relationship(
+                str(contribution["type"]), "ATSUnit", values, mapping
+            )
         for service in relationship_services:
             # One mapping report per service/target table keeps "features"
             # meaning services while still exposing every unmapped AIXM field.
