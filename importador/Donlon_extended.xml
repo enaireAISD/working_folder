@@ -5724,9 +5724,9 @@ Editorial note: this license is an instance of the BSD license template as provi
 						</aixm:ContactInformation>
 					</aixm:contact>
 					<aixm:availability>
-						<aixm:UnitAvailability>
+						<aixm:UnitAvailability gml:id="unitA_01">
 							<aixm:timeInterval>
-								<aixm:Timesheet gml:id="tsATC_AMSWELL_ACC">
+								<aixm:Timesheet gml:id="tsATC_unitA_01">
 									<aixm:day>ANY</aixm:day>
 									<aixm:startTime>00:00</aixm:startTime>
 									<aixm:endTime>00:00</aixm:endTime>
@@ -9073,7 +9073,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<gml:patches>
 								<gml:PolygonPatch>
 									<gml:exterior>
-										<gml:Ring>
+											<gml:Ring>
 											<gml:curveMember>
 												<gml:Curve gml:id="C00114">
 													<gml:segments>
@@ -9138,6 +9138,37 @@ Editorial note: this license is an instance of the BSD license template as provi
 			</aixm:timeSlice>
 		</aixm:RunwayElement>
 	</message:hasMember>
+
+<message:hasMember>
+	<aixm:AirportSuppliesService gml:id="uuid.285fd2af-599a-4f9b-b812-fd24a00016c4">
+		<gml:identifier codeSpace="urn:uuid:">285fd2af-599a-4f9b-b812-fd24a00016c4</gml:identifier>
+		<aixm:timeSlice>
+				<aixm:AirportSuppliesServiceTimeSlice gml:id="ID_591">
+					<gml:validTime>
+						<gml:TimePeriod gml:id="ID_592">
+							<gml:beginPosition>2013-04-23T12:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</gml:validTime>
+					<aixm:interpretation>BASELINE</aixm:interpretation>
+					<aixm:sequenceNumber>1</aixm:sequenceNumber>
+					<aixm:featureLifetime>
+						<gml:TimePeriod gml:id="lt_592">
+							<gml:beginPosition>2013-04-23T12:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</aixm:featureLifetime>
+
+							<aixm:fuelSupply>
+								<aixm:Fuel gml:id="fuel_1">
+									<aixm:category>OCT73</aixm:category>
+								</aixm:Fuel>
+
+							</aixm:fuelSupply>
+				</aixm:AirportSuppliesServiceTimeSlice>
+			</aixm:timeSlice>
+		</aixm:AirportSuppliesService>
+	</message:hasMember>
 	<message:hasMember>
 		<aixm:ApronElement gml:id="uuid.285fd2af-599a-4f9b-b812-fd24a68416c4">
 			<gml:identifier codeSpace="urn:uuid:">285fd2af-599a-4f9b-b812-fd24a68416c4</gml:identifier>
@@ -9157,13 +9188,14 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<gml:endPosition indeterminatePosition="unknown"/>
 						</gml:TimePeriod>
 					</aixm:featureLifetime>
-					<aixm:associatedApron xlink:href="urn:uuid:0dac7a5f-4cb6-41a2-b0eb-dac1c555351c"/>
-					<aixm:length uom="M">100</aixm:length>
-					<aixm:width uom="M">100</aixm:width>					
 					<aixm:type>NORMAL</aixm:type>
-					<aixm:groundPowerAvailability>YES</aixm:groundPowerAvailability>
+					<aixm:jetwayAvailability>YES</aixm:jetwayAvailability>
 					<aixm:towingAvailability>YES</aixm:towingAvailability>
 					<aixm:dockingAvailability>YES</aixm:dockingAvailability>
+					<aixm:groundPowerAvailability>YES</aixm:groundPowerAvailability>
+					<aixm:length uom="M">100</aixm:length>
+					<aixm:width uom="M">100</aixm:width>
+					<aixm:associatedApron xlink:href="urn:uuid:0dac7a5f-4cb6-41a2-b0eb-dac1c555351c"/>
 					<aixm:surfaceProperties>
 						<aixm:SurfaceCharacteristics gml:id="ID_APNELEM_ID_191">
 							<aixm:composition>ASPH</aixm:composition>
@@ -9176,14 +9208,6 @@ Editorial note: this license is an instance of the BSD license template as provi
 					</aixm:surfaceProperties>
 					<aixm:extent>
 						<aixm:ElevatedSurface srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID_193">
-							<aixm:elevation uom="M">150</aixm:elevation>
-							<!-- geoidUndulation not required by PANS-AIM -->
-							<aixm:geoidUndulation uom="M">1</aixm:geoidUndulation>
-							<aixm:horizontalAccuracy uom="M">50</aixm:horizontalAccuracy>
-							<!-- verticalDatum required by PANS-AIM Table A6-2 "Vertical reference system" -->
-							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
-							<!-- verticalAccuracy required by PANS-AIM Table A6-2 -->
-							<aixm:verticalAccuracy uom="M">30</aixm:verticalAccuracy>
 							<gml:patches>
 								<gml:PolygonPatch>
 									<gml:exterior>
@@ -9201,8 +9225,17 @@ Editorial note: this license is an instance of the BSD license template as provi
 									</gml:exterior>
 								</gml:PolygonPatch>
 							</gml:patches>
+							<aixm:horizontalAccuracy uom="M">50</aixm:horizontalAccuracy>
+							<aixm:elevation uom="M">150</aixm:elevation>
+							<!-- geoidUndulation not required by PANS-AIM -->
+							<aixm:geoidUndulation uom="M">1</aixm:geoidUndulation>
+							<!-- verticalDatum required by PANS-AIM Table A6-2 "Vertical reference system" -->
+							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+							<!-- verticalAccuracy required by PANS-AIM Table A6-2 -->
+							<aixm:verticalAccuracy uom="M">30</aixm:verticalAccuracy>
 						</aixm:ElevatedSurface>
 					</aixm:extent>
+					<aixm:supplyService xlink:href="urn:uuid:285fd2af-599a-4f9b-b812-fd24a00016c4"/>
 				</aixm:ApronElementTimeSlice>
 			</aixm:timeSlice>
 		</aixm:ApronElement>
@@ -9693,10 +9726,10 @@ Editorial note: this license is an instance of the BSD license template as provi
                     <aixm:location>
                         <aixm:ElevatedPoint srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID_DCH_01_18_2023_N_53">
                             <gml:pos>52.3733944915 -31.9479090252</gml:pos>
+														<aixm:horizontalAccuracy uom="M">50</aixm:horizontalAccuracy>
 														<aixm:elevation uom="M">150</aixm:elevation>
 														<!-- geoidUndulation not required by PANS-AIM -->
 														<aixm:geoidUndulation uom="M">1</aixm:geoidUndulation>
-														<aixm:horizontalAccuracy uom="M">50</aixm:horizontalAccuracy>
 														<!-- verticalDatum required by PANS-AIM Table A6-2 "Vertical reference system" -->
 														<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
 														<!-- verticalAccuracy required by PANS-AIM Table A6-2 -->
@@ -10203,8 +10236,17 @@ Editorial note: this license is an instance of the BSD license template as provi
 					</aixm:featureLifetime>
 					<aixm:designator>GLN_E_1</aixm:designator>
 					<aixm:type>TWY</aixm:type>
+					<aixm:usageDirection>BOTH</aixm:usageDirection>
 					<aixm:extent>
 						<aixm:ElevatedCurve srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID-db1818a53a97">
+							<aixm:elevation uom="M">150</aixm:elevation>
+							<!-- geoidUndulation not required by PANS-AIM -->
+							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
+							<!-- verticalDatum required by PANS-AIM Table A6-2 "Vertical reference system" -->
+							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+							<!-- verticalAccuracy required by PANS-AIM Table A6-2 -->
+							<aixm:verticalAccuracy uom="M">30</aixm:verticalAccuracy>
+							<aixm:horizontalAccuracy uom="M">3</aixm:horizontalAccuracy>
 							<gml:segments>
 								<gml:Geodesic>
 									<gml:posList>52.374758255 -31.947307215 52.374759149 -31.9472926 52.374760043 -31.947277984 52.374760936 -31.947263368 52.374761829 -31.947248752 52.374762723 -31.947234136 52.374763617 -31.94721952 52.37476451 -31.947204904 52.374765404 -31.947190288 52.374766298 -31.947175672 52.374767192 -31.947161058 52.374767582 -31.947154661 52.374767582 -31.947154682 52.374768178 -31.947140026 52.374768512 -31.947125348 52.374768585 -31.947110661 52.374768396 -31.947095975 52.374767946 -31.947081306 52.374767235 -31.947066664 52.374766263 -31.947052061 52.374765032 -31.947037512 52.374763543 -31.947023028 52.374761795 -31.947008619 52.374759792 -31.946994301 52.374757535 -31.946980083 52.374755025 -31.946965979 52.374752266 -31.946952001 52.374749259 -31.946938158 52.374746006 -31.946924466 52.374742511 -31.946910933 52.374738777 -31.946897573 52.374734806 -31.946884395 52.374730603 -31.946871412 52.374726169 -31.946858634 52.37472151 -31.946846072 52.37471663 -31.946833738 52.374711531 -31.94682164 52.37470622 -31.946809791 52.3747007 -31.946798198 52.374694975 -31.946786873 52.374689051 -31.946775824 52.374682933 -31.946765062 52.374676627 -31.946754596 52.374670136 -31.946744434 52.374663467 -31.946734585 52.374656625 -31.946725057 52.374649617 -31.946715859 52.374642448 -31.946706996 52.374635124 -31.94669848 52.374627652 -31.946690314 52.374620037 -31.946682508 52.374612287 -31.946675067 52.374604407 -31.946667997 52.374596405 -31.946661305 52.374588287 -31.946654997 52.374580059 -31.946649077 52.374571731 -31.946643551 52.374563306 -31.946638421 52.374554795 -31.946633697 52.374546203 -31.946629378 52.374537538 -31.94662547 52.374528806 -31.946621974 52.374520016 -31.946618896 52.374511175 -31.946616237 52.374502291 -31.946614 52.374493371 -31.946612185 52.374484623 -31.946610822
@@ -10236,12 +10278,21 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<gml:endPosition indeterminatePosition="unknown"/>
 						</gml:TimePeriod>
 					</aixm:featureLifetime>
+					<aixm:markingICAOStandard>YES</aixm:markingICAOStandard>
 					<aixm:element>
 						<aixm:MarkingElement gml:id="ID-4393631f7edb-4">
 							<aixm:colour>YELLOW</aixm:colour>
 							<aixm:style>SOLID</aixm:style>
 							<aixm:extent_surfaceExtent>
 								<aixm:ElevatedSurface srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID-4393631f7edb-5">
+										<aixm:elevation uom="M">150</aixm:elevation>
+							<!-- geoidUndulation not required by PANS-AIM -->
+							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
+							<!-- verticalDatum required by PANS-AIM Table A6-2 "Vertical reference system" -->
+							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+							<!-- verticalAccuracy required by PANS-AIM Table A6-2 -->
+							<aixm:verticalAccuracy uom="M">30</aixm:verticalAccuracy>
+							<aixm:horizontalAccuracy uom="M">3</aixm:horizontalAccuracy>
 									<gml:patches>
 										<!--E_1-->
 										<gml:PolygonPatch>
@@ -10413,7 +10464,6 @@ Editorial note: this license is an instance of the BSD license template as provi
 						</aixm:MarkingElement>
 					</aixm:element>
 					<aixm:markedStand xlink:href="uuid.d3636733-544a-46c4-b634-ba9f0cfc161c"/>
-					<aixm:markingICAOStandard>YES</aixm:markingICAOStandard>
 				</aixm:StandMarkingTimeSlice>
 			</aixm:timeSlice>
 		</aixm:StandMarking>
@@ -16683,6 +16733,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 					</aixm:featureLifetime>
 					<aixm:designator>GLN_C_5</aixm:designator>
 					<aixm:type>TWY</aixm:type>
+					<aixm:connectedRunwayCentrelinePoint xlink:href="urn:uuid:6769db65-4669-4b7f-b1ad-7c18bc6a126d" />
 					<aixm:extent>
 						<aixm:ElevatedCurve srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID-726eb8a6bc1e">
 							<gml:segments>
@@ -20615,6 +20666,8 @@ Editorial note: this license is an instance of the BSD license template as provi
                     </aixm:featureLifetime>
                     <aixm:designator>GLN_EADD_GATE_TLANE_1_1</aixm:designator>
                     <aixm:type>GATE_TLANE</aixm:type>
+                    <aixm:connectedApron xlink:href="urn:uuid:0dac7a5f-4cb6-41a2-b0eb-dac1c555351c" />
+                    <aixm:connectedStand xlink:href="urn:uuid:d3636733-544a-46c4-b634-ba9f0cfc161c" />
                     <aixm:extent>
                         <aixm:ElevatedCurve srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID_DCH_01_19_2023_N_3">
                             <gml:segments>
@@ -56719,6 +56772,7 @@ Editorial note: this license is an instance of the BSD license template as provi
                         </gml:TimePeriod>
                     </aixm:featureLifetime>
                     <!-- RWY  09L, approach lighting system,  Centre line barrette-->
+                    <aixm:intensityLevel>LIM</aixm:intensityLevel>
                     <aixm:element>
                         <aixm:LightElement gml:id="ID_DCH_01_26_2023_N_223">
                             <aixm:colour>WHITE</aixm:colour>
@@ -59054,7 +59108,6 @@ Editorial note: this license is an instance of the BSD license template as provi
                     <aixm:type>ALSAF</aixm:type>
                     <aixm:length uom="M">900</aixm:length>
                     <aixm:sequencedFlashing>YES</aixm:sequencedFlashing>
-										<aixm:intensityLevel>LIM</aixm:intensityLevel>
                     <aixm:servedRunwayDirection xlink:href="urn:uuid:c8455a6b-9319-4bb7-b797-08e644342d64"/>
                 </aixm:ApproachLightingSystemTimeSlice>
             </aixm:timeSlice>
@@ -82764,7 +82817,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 					In AIXM 5.1(1) it may only be coded as Note for an Obstacle data set.
 					Note: For data provided by the data orginator this information will be rather coded as metadata.-->
 					<aixm:annotation>
-						<aixm:Note gml:id="n0001">
+						<aixm:Note gml:id="n0002">
 							<aixm:purpose>REMARK</aixm:purpose>
 							<aixm:translatedNote>
 								<aixm:LinguisticNote gml:id="ln0001">
@@ -87181,9 +87234,9 @@ Editorial note: this license is an instance of the BSD license template as provi
 					</aixm:class>
 					<aixm:protectedRoute xsi:nil="true"/>
 					<aixm:geometryComponent>
-						<aixm:AirspaceGeometryComponent gml:id="A-cd43e44a">
+						<aixm:AirspaceGeometryComponent gml:id="A-cd43e44b">
 							<aixm:theAirspaceVolume>
-								<aixm:AirspaceVolume gml:id="A-c3969fee">
+								<aixm:AirspaceVolume gml:id="A-c3969fef">
 									<aixm:upperLimit uom="FL">180</aixm:upperLimit>
 									<aixm:lowerLimit>GND</aixm:lowerLimit>
 									<aixm:horizontalProjection>

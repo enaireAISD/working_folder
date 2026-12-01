@@ -18,9 +18,10 @@
                         "type": "object",
                         "properties": {
                             "type": { "type": "string", "enum": [ "CARGO_LOADING_AREA", "FUEL", "HARDSTAND", "MAINTENANCE", "MILITARY", "NORMAL", "RAMP", "PARKING_STAND_AREA", "PASSENGER_LOADING_AREA", "PENALTY_BOX", "STAIRS", "TAXILANE", "TEMPORARY", "TURNAROUND", "AGRICULTURE", "PARACHUTE_AREA", "SNOW_COLLECTION" ] },
-                            "isJetwayAvailable": { "type": "boolean" },
+                            "jetwayAvailability": { "type": "boolean" },
                             "fuelSupply_category": { "type": "string", "enum": [ "A", "A1", "A1_PLUS", "ALL", "AVGAS", "AVGAS_LL", "B", "F18", "F34", "F35", "F40", "F44", "JET", "JP1", "JP10", "JP2", "JP3", "JP4", "JP5", "JP6", "JP7", "JP8", "JP8_HIGHER", "JP9", "JPTS", "MOGAS", "OCT100_130", "OCT108_135", "OCT115_145", "OCT73", "OCT80", "OCT80_87", "OCT82UL", "OCT91_98", "RT", "TR0", "TR4", "TS1" ] },
                             "isGroundPowerAvailable": { "type": "boolean" },
+                            "isDockingAvailable": { "type": "boolean" },
                             "isTowingAvailable": { "type": "boolean" },
                             "associatedTerminal_designator": { "type": "string" },
                             "surfaceProperties_composition": { "type": "string", "enum": [ "ASPHALT_AND_GRASS", "ASPHALT", "BITUMINOUS_MIX", "BRICK", "CLAY", "CONC", "CONCRETE_AND_ASPHALT", "CONCRETE_AND_GRASS", "CORAL", "EARTH", "GRASS", "GRAVEL", "ICE", "LATERITE", "MACADAM", "MATS", "MEMBRANE", "METAL", "NON_BITUMINOUS_MIX", "PIERCED_STEEL_PLANKING", "SAND", "SNOW", "STONE", "WATER", "WOOD", "ASPHALT_AND_EARTH", "ASPHALT_AND_GRAVEL", "CONCRETE_AND_EARTH", "CONCRETE_AND_GRAVEL", "GRASS_AND_EARTH", "GRASS_AND_GRAVEL" ] },

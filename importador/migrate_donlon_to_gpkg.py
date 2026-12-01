@@ -83,6 +83,11 @@ AERODROME_INDICATOR_PATH = (
 )
 APRON_IDENTIFIER_SOURCE_PATH = "Apron > identifier"
 AIRPORT_INDICATOR_SOURCE_PATH = "AirportHeliport > locationIndicatorICAO"
+APRON_SUPPLY_SERVICE_SOURCE_PATH = (
+    "ApronElement > supplyService > AirportSuppliesService "
+    "> timeSlice > AirportSuppliesServiceTimeSlice "
+    "> fuelSupply > Fuel > category"
+)
 
 STANDARD_AIRSPACE_TYPES = {
         
@@ -156,10 +161,16 @@ DEFINED_AGFS_MAPPINGS = {
     "guidanceLineMarking_colour": "MarkingElement > colour",
     "guidanceLineMarking_style": "MarkingElement > style",
     "isMobile": "mobile",
+    "isGroundPowerAvailable": "groundPowerAvailability",
+    "isDockingAvailable": "dockingAvailability",
+    "isTowingAvailable": "towingAvailability",
+    "fuelSupply_category": APRON_SUPPLY_SERVICE_SOURCE_PATH,
     "apronLocation_location": "apronLocation",
     # Approach lighting / visual glide slope
     "length_value": "length",
     "length_uom": "length > uom",
+    "width_value": "width",
+    "width_uom": "width > uom",
     "minimumEyeHeightOverThreshold_value": "minimumEyeHeightOverThreshold",
     "minimumEyeHeightOverThreshold_uom": "minimumEyeHeightOverThreshold > uom",
     "slopeAngle_value": "slopeAngle",
@@ -384,7 +395,27 @@ def feature_field_mapping(
                 if "associatedApron_identifier" in columns
                 else None
             )
-        for container in ("ElevatedPoint", "ElevatedSurface"):
+        if feature_type == "ApronElement":
+            for measurement in ("length", "width"):
+                if path.endswith(f" > {measurement}"):
+                    destination = (
+                        f"{measurement}_value"
+                        if f"{measurement}_value" in columns
+                        else None
+                    )
+            apron_availability_destinations = {
+                "groundPowerAvailability": "isGroundPowerAvailable",
+                "dockingAvailability": "isDockingAvailable",
+                "towingAvailability": "isTowingAvailable",
+            }
+            for source_field, destination_field in apron_availability_destinations.items():
+                if path.endswith(f" > {source_field}"):
+                    destination = (
+                        destination_field
+                        if destination_field in columns
+                        else None
+                    )
+        for container in ("ElevatedPoint", "ElevatedSurface", "ElevatedCurve"):
             for measurement in (
                 "elevation",
                 "geoidUndulation",
@@ -1642,6 +1673,39 @@ def normalize_vertical_structure_values(element: ET.Element, values: dict[str, o
         values["isMarkingICAOStandard"] = value.upper() == "YES"
 
 
+def normalize_apron_element_values(element: ET.Element, values: dict[str, object]) -> None:
+    """Convert ApronElement availability flags to AGFS boolean properties."""
+    for measurement in ("length", "width"):
+        value_element = next(
+            (
+                candidate
+                for candidate in element.iter()
+                if local_name(candidate.tag) == measurement
+            ),
+            None,
+        )
+        if value_element is None:
+            continue
+        value = scalar_text(value_element)
+        if value is not None:
+            values[f"{measurement}_value"] = value
+        unit = value_element.attrib.get("uom")
+        if unit is not None:
+            values[f"{measurement}_uom"] = unit
+
+    for source, destination in (
+        ("groundPowerAvailability", "isGroundPowerAvailable"),
+        ("dockingAvailability", "isDockingAvailable"),
+        ("towingAvailability", "isTowingAvailable"),
+    ):
+        value = values.get(source)
+        if value is None:
+            continue
+        boolean = timesheet_boolean(str(value))
+        if boolean is not None:
+            values[destination] = boolean
+
+
 def normalize_guidance_line_marking_values(
     element: ET.Element,
     values: dict[str, object],
@@ -1860,6 +1924,31 @@ def normalize_elevated_surface_values(element: ET.Element, values: dict[str, obj
             value = scalar_text(child)
             if value:
                 values["verticalDatum"] = value
+
+
+def normalize_elevated_curve_values(element: ET.Element, values: dict[str, object]) -> None:
+    """Copy ElevatedCurve measurements into AGFS ``*_value`` / ``*_uom`` fields."""
+    curve = next(
+        (candidate for candidate in element.iter() if local_name(candidate.tag) == "ElevatedCurve"),
+        None,
+    )
+    if curve is None:
+        return
+    for child in curve:
+        name = local_name(child.tag)
+        if name not in {
+            "horizontalAccuracy",
+            "elevation",
+            "geoidUndulation",
+            "verticalAccuracy",
+        }:
+            continue
+        value = scalar_text(child)
+        if value:
+            values[f"{name}_value"] = value
+        unit = child.attrib.get("uom")
+        if unit:
+            values[f"{name}_uom"] = unit
 
 
 def normalize_surface_characteristics_values(
@@ -3254,6 +3343,82 @@ def apply_apron_element_aerodrome_reference(
     return column
 
 
+def collect_apron_supply_services(
+    members: list[ET.Element],
+) -> tuple[dict[str, str], list[dict[str, object]]]:
+    """Resolve AirportSuppliesService fuel categories by feature UUID."""
+    categories_by_service: dict[str, str] = {}
+    contributions: list[dict[str, object]] = []
+    for feature in members:
+        if local_name(feature.tag) != "AirportSuppliesService":
+            continue
+        service_id = reference_value(feature_identifier(feature) or "")
+        if not service_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        category = next(
+            (
+                scalar_text(category)
+                for fuel_supply in time_slice.iter()
+                if local_name(fuel_supply.tag) == "fuelSupply"
+                for fuel in fuel_supply
+                if local_name(fuel.tag) == "Fuel"
+                for category in fuel
+                if local_name(category.tag) == "category"
+                and scalar_text(category) is not None
+            ),
+            None,
+        )
+        if category is None:
+            continue
+        categories_by_service[service_id] = category
+        contributions.append(
+            {
+                "type": "AirportSuppliesService",
+                "id": service_id,
+                "values": {"fuelSupply_category": category},
+                "mapping": {
+                    APRON_SUPPLY_SERVICE_SOURCE_PATH: "fuelSupply_category"
+                },
+            }
+        )
+    return categories_by_service, contributions
+
+
+def apply_apron_element_supply_service(
+    connection: sqlite3.Connection,
+    table: str,
+    feature_type: str,
+    time_slice: ET.Element,
+    values: dict[str, object],
+    categories_by_service: dict[str, str] | None,
+) -> str | None:
+    """Populate ApronElement fuelSupply_category through supplyService."""
+    if feature_type != "ApronElement" or not categories_by_service:
+        return None
+    column = "fuelSupply_category"
+    if column not in table_columns(connection, table):
+        return None
+    service_id = next(
+        (
+            element_reference(element)
+            for element in time_slice.iter()
+            if local_name(element.tag) == "supplyService"
+        ),
+        None,
+    )
+    if not service_id:
+        return None
+    category = categories_by_service.get(service_id)
+    if category is None:
+        return None
+    values[column] = category
+    return column
+
+
 def collect_stand_markings(
     members: list[ET.Element],
 ) -> tuple[dict[str, list[dict[str, object]]], list[dict[str, object]]]:
@@ -3372,6 +3537,7 @@ def import_feature(
     unit_service_callsigns: dict[str, list[dict[str, object]]] | None = None,
     apron_element_indicators: dict[str, str] | None = None,
     stand_markings: dict[str, list[dict[str, object]]] | None = None,
+    apron_supply_services: dict[str, str] | None = None,
 ) -> str | None:
     feature_type = local_name(feature.tag)
     table = target_table(feature_type, available, feature)
@@ -3384,8 +3550,10 @@ def import_feature(
     time_slice = next((child for child in feature if local_name(child.tag) == "timeSlice"), feature)
     flatten(time_slice, values)
     normalize_elevated_point_values(time_slice, values)
+    normalize_elevated_curve_values(time_slice, values)
     if feature_type == "ApronElement":
         normalize_elevated_surface_values(time_slice, values)
+        normalize_apron_element_values(time_slice, values)
     if feature_type in {"ApronElement", "Runway"}:
         normalize_surface_characteristics_values(time_slice, values)
     normalize_temporal_values(time_slice, values)
@@ -3430,6 +3598,14 @@ def import_feature(
         feature_id,
         values,
         apron_element_indicators,
+    )
+    apron_supply_service_column = apply_apron_element_supply_service(
+        connection,
+        table,
+        feature_type,
+        time_slice,
+        values,
+        apron_supply_services,
     )
     if feature_type == "ApproachLightingSystem":
         normalize_approach_lighting_system_values(time_slice, values)
@@ -3483,6 +3659,8 @@ def import_feature(
         ]:
             del mapping[source]
         mapping[APRON_ELEMENT_AERODROME_SOURCE_PATH] = apron_element_aerodrome_column
+    if apron_supply_service_column:
+        mapping[APRON_SUPPLY_SERVICE_SOURCE_PATH] = apron_supply_service_column
     if stand_marking_column:
         mapping[STAND_MARKING_SOURCE_PATH] = stand_marking_column
     values = {key: value for key, value in values.items() if key in table_columns(connection, table)}
@@ -3709,6 +3887,20 @@ def main() -> None:
             for contribution in reported_apron_relationships
             if contribution["type"] == "AirportHeliport"
         }
+        apron_supply_services: dict[str, str] = {}
+        apron_supply_contributions: list[dict[str, object]] = []
+        if "ApronElement" in available:
+            apron_supply_services, apron_supply_contributions = (
+                collect_apron_supply_services(members)
+            )
+        reported_apron_supplies = [
+            contribution
+            for contribution in apron_supply_contributions
+            if "fuelSupply_category" in apron_element_columns
+        ]
+        reported_apron_supply_ids = {
+            str(contribution["id"]) for contribution in reported_apron_supplies
+        }
         stand_markings: dict[str, list[dict[str, object]]] = {}
         stand_marking_contributions: list[dict[str, object]] = []
         if "AircraftStand" in available:
@@ -3770,6 +3962,10 @@ def main() -> None:
                         feature_type == "AirportHeliport"
                         and feature_id in reported_airport_ids
                     )
+                    or (
+                        feature_type == "AirportSuppliesService"
+                        and feature_id in reported_apron_supply_ids
+                    )
                 )
                 if not reported_as_relationship:
                     report.record_skip(feature_type)
@@ -3788,6 +3984,7 @@ def main() -> None:
                 unit_service_callsigns,
                 apron_element_indicators,
                 stand_markings,
+                apron_supply_services,
             )
             if imported_table is None:
                 report.record_skip(feature_type)
@@ -3866,6 +4063,14 @@ def main() -> None:
                 str(contribution["type"]), "AircraftStand", values, mapping
             )
         for contribution in reported_apron_relationships:
+            values = contribution["values"]
+            mapping = contribution["mapping"]
+            assert isinstance(values, dict)
+            assert isinstance(mapping, dict)
+            report.record_relationship(
+                str(contribution["type"]), "ApronElement", values, mapping
+            )
+        for contribution in reported_apron_supplies:
             values = contribution["values"]
             mapping = contribution["mapping"]
             assert isinstance(values, dict)
