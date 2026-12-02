@@ -111,6 +111,7 @@ SPECIAL_ACTIVITY_AIRSPACE_TYPES = {"ADIZ", "P", "D", "MTR", "R", "TRA", "TSA"}
 DEFINED_AGFS_MAPPINGS = {
     # Identity / generic references
     "id": "<Feature> > identifier",
+    "identifier": "VerticalStructure > identifier",
     "isPartOf_obstacle": "VerticalStructure > identifier",
     "startValidity": "validTime > TimePeriod > beginPosition",
     "endValidity": "validTime > TimePeriod > endPosition",
@@ -171,6 +172,8 @@ DEFINED_AGFS_MAPPINGS = {
     "length_uom": "length > uom",
     "width_value": "width",
     "width_uom": "width > uom",
+    "radius_value": "radius",
+    "radius_uom": "radius > uom",
     "minimumEyeHeightOverThreshold_value": "minimumEyeHeightOverThreshold",
     "minimumEyeHeightOverThreshold_uom": "minimumEyeHeightOverThreshold > uom",
     "slopeAngle_value": "slopeAngle",
@@ -202,6 +205,8 @@ DEFINED_AGFS_MAPPINGS = {
     # ElevatedPoint (any feature type)
     "elevation_value": "ElevatedPoint > elevation",
     "elevation_uom": "ElevatedPoint > elevation > uom",
+    "topElevation_value": "VerticalStructurePart > horizontalProjection > ElevatedPoint/ElevatedCurve/ElevatedSurface > elevation",
+    "topElevation_uom": "VerticalStructurePart > horizontalProjection > ElevatedPoint/ElevatedCurve/ElevatedSurface > elevation > uom",
     "geoidUndulation_value": "ElevatedPoint > geoidUndulation",
     "geoidUndulation_uom": "ElevatedPoint > geoidUndulation > uom",
     "horizontalAccuracy_value": "ElevatedPoint > horizontalAccuracy",
@@ -361,6 +366,20 @@ def feature_field_mapping(
             for measurement in ("lengthStrip", "nominalLength", "nominalWidth", "widthStrip"):
                 if path.endswith(f" > {measurement}"):
                     destination = f"{measurement}_value"
+        if feature_type == "VerticalStructure":
+            for measurement in ("length", "width", "radius"):
+                if path.endswith(f" > {measurement}"):
+                    destination = (
+                        f"{measurement}_value"
+                        if f"{measurement}_value" in columns
+                        else None
+                    )
+                if path.endswith(f" > {measurement} > uom"):
+                    destination = (
+                        f"{measurement}_uom"
+                        if f"{measurement}_uom" in columns
+                        else None
+                    )
         if feature_type in {"ApronElement", "Runway"}:
             for surface_field in (
                 "classLCN",
@@ -423,17 +442,37 @@ def feature_field_mapping(
                 "verticalAccuracy",
             ):
                 if path.endswith(f" > {container} > {measurement}"):
-                    destination = (
-                        f"{measurement}_value"
-                        if f"{measurement}_value" in columns
-                        else None
-                    )
+                    if (
+                        feature_type == "VerticalStructurePart"
+                        and measurement == "elevation"
+                    ):
+                        destination = (
+                            "topElevation_value"
+                            if "topElevation_value" in columns
+                            else None
+                        )
+                    else:
+                        destination = (
+                            f"{measurement}_value"
+                            if f"{measurement}_value" in columns
+                            else None
+                        )
                 if path.endswith(f" > {container} > {measurement} > uom"):
-                    destination = (
-                        f"{measurement}_uom"
-                        if f"{measurement}_uom" in columns
-                        else None
-                    )
+                    if (
+                        feature_type == "VerticalStructurePart"
+                        and measurement == "elevation"
+                    ):
+                        destination = (
+                            "topElevation_uom"
+                            if "topElevation_uom" in columns
+                            else None
+                        )
+                    else:
+                        destination = (
+                            f"{measurement}_uom"
+                            if f"{measurement}_uom" in columns
+                            else None
+                        )
         mapping[path] = destination
     direct_destinations = {destination for destination in mapping.values() if destination is not None}
     for field in values:
@@ -1658,6 +1697,7 @@ def normalize_organisation_contact(element: ET.Element, values: dict[str, object
 
 
 def normalize_vertical_structure_values(element: ET.Element, values: dict[str, object]) -> None:
+    """Normalize Obstacle-level markings and measured dimensions."""
     marking = next(
         (
             candidate
@@ -1666,11 +1706,28 @@ def normalize_vertical_structure_values(element: ET.Element, values: dict[str, o
         ),
         None,
     )
-    if marking is None:
-        return
-    value = scalar_text(marking)
-    if value is not None:
-        values["isMarkingICAOStandard"] = value.upper() == "YES"
+    if marking is not None:
+        value = scalar_text(marking)
+        if value is not None:
+            values["isMarkingICAOStandard"] = value.upper() == "YES"
+
+    for measurement in ("length", "width", "radius"):
+        value_element = next(
+            (
+                candidate
+                for candidate in element.iter()
+                if local_name(candidate.tag) == measurement
+            ),
+            None,
+        )
+        if value_element is None:
+            continue
+        value = scalar_text(value_element)
+        if value is not None:
+            values[f"{measurement}_value"] = value
+        unit = value_element.attrib.get("uom")
+        if unit is not None:
+            values[f"{measurement}_uom"] = unit
 
 
 def normalize_apron_element_values(element: ET.Element, values: dict[str, object]) -> None:
@@ -2012,10 +2069,32 @@ def normalize_obstacle_part_vertical_values(
         if extent_uom:
             values["verticalExtent_uom"] = extent_uom
 
-    elevation = next(
-        (candidate for candidate in element.iter() if local_name(candidate.tag) == "elevation"),
-        None,
-    )
+    elevation = None
+    for projection_name in (
+        "horizontalProjection_location",
+        "horizontalProjection_linearExtent",
+        "horizontalProjection_surfaceExtent",
+    ):
+        projection = next(
+            (
+                candidate
+                for candidate in element.iter()
+                if local_name(candidate.tag) == projection_name
+            ),
+            None,
+        )
+        if projection is None:
+            continue
+        elevation = next(
+            (
+                candidate
+                for candidate in projection.iter()
+                if local_name(candidate.tag) == "elevation"
+            ),
+            None,
+        )
+        if elevation is not None:
+            break
     if elevation is not None:
         elevation_value = scalar_text(elevation)
         if elevation_value:
@@ -2076,6 +2155,14 @@ def normalize_nested_light_element_temporal_values(
     values: dict[str, object],
 ) -> None:
     """Copy temporal properties from the enclosing light-system timeSlice."""
+    normalize_nested_object_temporal_values(parent_time_slice, values)
+
+
+def normalize_nested_object_temporal_values(
+    parent_time_slice: ET.Element,
+    values: dict[str, object],
+) -> None:
+    """Copy temporal properties from an enclosing AIXM timeSlice."""
     normalize_temporal_values(parent_time_slice, values)
 
     interpretation = next(
@@ -3581,6 +3668,10 @@ def import_feature(
     if not feature_id:
         return None
     values: dict[str, object] = {"id": feature_id}
+    if feature_type == "VerticalStructure":
+        columns = table_columns(connection, table)
+        if "identifier" in columns:
+            values["identifier"] = feature_id
     time_slice = next((child for child in feature if local_name(child.tag) == "timeSlice"), feature)
     flatten(time_slice, values)
     normalize_elevated_point_values(time_slice, values)
@@ -3697,6 +3788,16 @@ def import_feature(
         mapping[APRON_SUPPLY_SERVICE_SOURCE_PATH] = apron_supply_service_column
     if stand_marking_column:
         mapping[STAND_MARKING_SOURCE_PATH] = stand_marking_column
+    if feature_type == "VerticalStructure":
+        columns = table_columns(connection, table)
+        if "identifier" in columns:
+            for source in [
+                source
+                for source, destination in mapping.items()
+                if destination == "identifier"
+            ]:
+                del mapping[source]
+            mapping["VerticalStructure > identifier"] = "identifier"
     values = {key: value for key, value in values.items() if key in table_columns(connection, table)}
     values["id"] = feature_id
     geometry = make_geometry(
@@ -4084,6 +4185,7 @@ def main() -> None:
                     part_id = f"{obstacle_id}-part-{index}"
                     values: dict[str, object] = {"id": part_id, "isPartOf_obstacle": obstacle_id}
                     flatten(part, values)
+                    normalize_nested_object_temporal_values(time_slice, values)
                     normalize_elevated_surface_values(part, values)
                     normalize_obstacle_part_vertical_values(part, values)
                     normalize_obstacle_part_elevation(values)
@@ -4095,6 +4197,48 @@ def main() -> None:
                         part,
                         values,
                         "VerticalStructurePart",
+                    )
+                    inner_time_slice = next(
+                        (
+                            child
+                            for child in time_slice
+                            if local_name(child.tag).endswith("TimeSlice")
+                        ),
+                        time_slice,
+                    )
+                    parent_base = (
+                        "VerticalStructure > timeSlice > "
+                        f"{local_name(inner_time_slice.tag)}"
+                    )
+                    temporal_destinations = {
+                        "startValidity",
+                        "endValidity",
+                        "startEntityLifetime",
+                        "endEntityLifetime",
+                        "interpretation",
+                        "lastRevision",
+                    }
+                    for source in [
+                        source
+                        for source, destination in part_mapping.items()
+                        if destination in temporal_destinations
+                    ]:
+                        del part_mapping[source]
+                    part_mapping.update(
+                        {
+                            f"{parent_base} > validTime > TimePeriod > beginPosition":
+                                "startValidity",
+                            f"{parent_base} > validTime > TimePeriod > endPosition":
+                                "endValidity",
+                            f"{parent_base} > featureLifetime > TimePeriod > beginPosition":
+                                "startEntityLifetime",
+                            f"{parent_base} > featureLifetime > TimePeriod > endPosition":
+                                "endEntityLifetime",
+                            f"{parent_base} > interpretation":
+                                "interpretation",
+                            f"{parent_base} > sequenceNumber":
+                                "lastRevision",
+                        }
                     )
                     values = {
                         key: value
