@@ -10239,6 +10239,13 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<aixm:usageDirection>BOTH</aixm:usageDirection>
 					<aixm:extent>
 						<aixm:ElevatedCurve srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID-db1818a53a97">
+							<gml:segments>
+								<gml:Geodesic>
+									<gml:posList>52.374758255 -31.947307215 52.374759149 -31.9472926 52.374760043 -31.947277984 52.374760936 -31.947263368 52.374761829 -31.947248752 52.374762723 -31.947234136 52.374763617 -31.94721952 52.37476451 -31.947204904 52.374765404 -31.947190288 52.374766298 -31.947175672 52.374767192 -31.947161058 52.374767582 -31.947154661 52.374767582 -31.947154682 52.374768178 -31.947140026 52.374768512 -31.947125348 52.374768585 -31.947110661 52.374768396 -31.947095975 52.374767946 -31.947081306 52.374767235 -31.947066664 52.374766263 -31.947052061 52.374765032 -31.947037512 52.374763543 -31.947023028 52.374761795 -31.947008619 52.374759792 -31.946994301 52.374757535 -31.946980083 52.374755025 -31.946965979 52.374752266 -31.946952001 52.374749259 -31.946938158 52.374746006 -31.946924466 52.374742511 -31.946910933 52.374738777 -31.946897573 52.374734806 -31.946884395 52.374730603 -31.946871412 52.374726169 -31.946858634 52.37472151 -31.946846072 52.37471663 -31.946833738 52.374711531 -31.94682164 52.37470622 -31.946809791 52.3747007 -31.946798198 52.374694975 -31.946786873 52.374689051 -31.946775824 52.374682933 -31.946765062 52.374676627 -31.946754596 52.374670136 -31.946744434 52.374663467 -31.946734585 52.374656625 -31.946725057 52.374649617 -31.946715859 52.374642448 -31.946706996 52.374635124 -31.94669848 52.374627652 -31.946690314 52.374620037 -31.946682508 52.374612287 -31.946675067 52.374604407 -31.946667997 52.374596405 -31.946661305 52.374588287 -31.946654997 52.374580059 -31.946649077 52.374571731 -31.946643551 52.374563306 -31.946638421 52.374554795 -31.946633697 52.374546203 -31.946629378 52.374537538 -31.94662547 52.374528806 -31.946621974 52.374520016 -31.946618896 52.374511175 -31.946616237 52.374502291 -31.946614 52.374493371 -31.946612185 52.374484623 -31.946610822
+									</gml:posList>
+								</gml:Geodesic>
+							</gml:segments>
+							<aixm:horizontalAccuracy uom="M">3</aixm:horizontalAccuracy>
 							<aixm:elevation uom="M">150</aixm:elevation>
 							<!-- geoidUndulation not required by PANS-AIM -->
 							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
@@ -10246,13 +10253,6 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
 							<!-- verticalAccuracy required by PANS-AIM Table A6-2 -->
 							<aixm:verticalAccuracy uom="M">30</aixm:verticalAccuracy>
-							<aixm:horizontalAccuracy uom="M">3</aixm:horizontalAccuracy>
-							<gml:segments>
-								<gml:Geodesic>
-									<gml:posList>52.374758255 -31.947307215 52.374759149 -31.9472926 52.374760043 -31.947277984 52.374760936 -31.947263368 52.374761829 -31.947248752 52.374762723 -31.947234136 52.374763617 -31.94721952 52.37476451 -31.947204904 52.374765404 -31.947190288 52.374766298 -31.947175672 52.374767192 -31.947161058 52.374767582 -31.947154661 52.374767582 -31.947154682 52.374768178 -31.947140026 52.374768512 -31.947125348 52.374768585 -31.947110661 52.374768396 -31.947095975 52.374767946 -31.947081306 52.374767235 -31.947066664 52.374766263 -31.947052061 52.374765032 -31.947037512 52.374763543 -31.947023028 52.374761795 -31.947008619 52.374759792 -31.946994301 52.374757535 -31.946980083 52.374755025 -31.946965979 52.374752266 -31.946952001 52.374749259 -31.946938158 52.374746006 -31.946924466 52.374742511 -31.946910933 52.374738777 -31.946897573 52.374734806 -31.946884395 52.374730603 -31.946871412 52.374726169 -31.946858634 52.37472151 -31.946846072 52.37471663 -31.946833738 52.374711531 -31.94682164 52.37470622 -31.946809791 52.3747007 -31.946798198 52.374694975 -31.946786873 52.374689051 -31.946775824 52.374682933 -31.946765062 52.374676627 -31.946754596 52.374670136 -31.946744434 52.374663467 -31.946734585 52.374656625 -31.946725057 52.374649617 -31.946715859 52.374642448 -31.946706996 52.374635124 -31.94669848 52.374627652 -31.946690314 52.374620037 -31.946682508 52.374612287 -31.946675067 52.374604407 -31.946667997 52.374596405 -31.946661305 52.374588287 -31.946654997 52.374580059 -31.946649077 52.374571731 -31.946643551 52.374563306 -31.946638421 52.374554795 -31.946633697 52.374546203 -31.946629378 52.374537538 -31.94662547 52.374528806 -31.946621974 52.374520016 -31.946618896 52.374511175 -31.946616237 52.374502291 -31.946614 52.374493371 -31.946612185 52.374484623 -31.946610822
-									</gml:posList>
-								</gml:Geodesic>
-							</gml:segments>
 						</aixm:ElevatedCurve>
 					</aixm:extent>
 				</aixm:GuidanceLineTimeSlice>
@@ -10285,14 +10285,6 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<aixm:style>SOLID</aixm:style>
 							<aixm:extent_surfaceExtent>
 								<aixm:ElevatedSurface srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID-4393631f7edb-5">
-										<aixm:elevation uom="M">150</aixm:elevation>
-							<!-- geoidUndulation not required by PANS-AIM -->
-							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
-							<!-- verticalDatum required by PANS-AIM Table A6-2 "Vertical reference system" -->
-							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
-							<!-- verticalAccuracy required by PANS-AIM Table A6-2 -->
-							<aixm:verticalAccuracy uom="M">30</aixm:verticalAccuracy>
-							<aixm:horizontalAccuracy uom="M">3</aixm:horizontalAccuracy>
 									<gml:patches>
 										<!--E_1-->
 										<gml:PolygonPatch>
@@ -10313,6 +10305,14 @@ Editorial note: this license is an instance of the BSD license template as provi
 											</gml:exterior>
 										</gml:PolygonPatch>
 									</gml:patches>
+									<aixm:horizontalAccuracy uom="M">3</aixm:horizontalAccuracy>
+									<aixm:elevation uom="M">150</aixm:elevation>
+									<!-- geoidUndulation not required by PANS-AIM -->
+									<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
+									<!-- verticalDatum required by PANS-AIM Table A6-2 "Vertical reference system" -->
+									<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+									<!-- verticalAccuracy required by PANS-AIM Table A6-2 -->
+									<aixm:verticalAccuracy uom="M">30</aixm:verticalAccuracy>
 								</aixm:ElevatedSurface>
 							</aixm:extent_surfaceExtent>
 						</aixm:MarkingElement>
@@ -50614,15 +50614,15 @@ Editorial note: this license is an instance of the BSD license template as provi
                             <aixm:type>FLOOD</aixm:type>
                             <aixm:location>
                                 <aixm:ElevatedPoint srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID_DCH_01_24_2023_N_250">
-																		<aixm:elevation uom="M">150</aixm:elevation>
-							<!-- geoidUndulation not required by PANS-AIM -->
-							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
-							<!-- verticalDatum required by PANS-AIM Table A6-2 "Vertical reference system" -->
-							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
-							<!-- verticalAccuracy required by PANS-AIM Table A6-2 -->
-							<aixm:verticalAccuracy uom="M">30</aixm:verticalAccuracy>
-							<aixm:horizontalAccuracy uom="M">3</aixm:horizontalAccuracy>
                                     <gml:pos>52.378338606 -31.922727846</gml:pos>
+                                    <aixm:horizontalAccuracy uom="M">3</aixm:horizontalAccuracy>
+                                    <aixm:elevation uom="M">150</aixm:elevation>
+                                    <!-- geoidUndulation not required by PANS-AIM -->
+                                    <aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
+                                    <!-- verticalDatum required by PANS-AIM Table A6-2 "Vertical reference system" -->
+                                    <aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+                                    <!-- verticalAccuracy required by PANS-AIM Table A6-2 -->
+                                    <aixm:verticalAccuracy uom="M">30</aixm:verticalAccuracy>
                                 </aixm:ElevatedPoint>
                             </aixm:location>
                         </aixm:LightElement>
