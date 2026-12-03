@@ -6677,9 +6677,11 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<!-- 2920 was changed to 3320, 300m added for DISTHR and another 100 to correct 100m existing shortage-->
 					<!-- Not required by PANS-AIM for mininimum AIP data set -->
 					<aixm:widthStrip uom="M">300.0</aixm:widthStrip>
+					<aixm:widthShoulder uom="M">10.0</aixm:widthShoulder>
 					<!-- Not required by PANS-AIM for mininimum AIP data set -->
 					<aixm:surfaceProperties>
 						<aixm:SurfaceCharacteristics gml:id="SCH_EADD_RWY_07L_29R">
+							<aixm:preparation>NATURAL</aixm:preparation>
 							<aixm:composition>CONC</aixm:composition>
 							<aixm:classPCN>80</aixm:classPCN>
 							<aixm:pavementTypePCN>RIGID</aixm:pavementTypePCN>

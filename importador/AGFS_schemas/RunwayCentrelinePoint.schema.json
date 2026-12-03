@@ -18,7 +18,7 @@
                         "type": "object",
                         "properties": {
                             "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
-                            "associatedDeclaredDistance": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": [ "value", "uom" ] },
+                            "associatedDeclaredDistances": { "type": "array", "items": { "type": "object", "properties": { "type": { "type": "string", "enum": [ "ASDA", "DISPLACED_THRESHOLD", "LDA", "LDAH", "RTODAH", "TODA", "TODAH", "TORA" ] }, "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": [ "type", "value", "uom" ] } },
                             "elevation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": [ "value", "uom" ] },
                             "geoidUndulation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": [ "value", "uom" ] },
                             "verticalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": [ "value", "uom" ] },
