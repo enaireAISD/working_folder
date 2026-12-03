@@ -83195,6 +83195,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<aixm:type>CATENARY</aixm:type>
 							<aixm:constructionStatus>COMPLETED</aixm:constructionStatus>
 							<aixm:designator>OBS-0004-2</aixm:designator>
+							<aixm:visibleMaterial>ADOBE_BRICK</aixm:visibleMaterial>
 							<aixm:horizontalProjection_linearExtent>
 								<aixm:ElevatedCurve srsName="urn:ogc:def:crs:EPSG::4326" gml:id="crv1242">
 									<gml:segments>
@@ -83421,7 +83422,9 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<aixm:verticalExtent uom="M">75</aixm:verticalExtent>
 							<aixm:verticalExtentAccuracy uom="M">30</aixm:verticalExtentAccuracy>
 							<aixm:type>WINDMILL_FARMS</aixm:type>
+							<aixm:markingPattern>HBANDS</aixm:markingPattern>
 							<aixm:markingFirstColour>GREEN</aixm:markingFirstColour>
+							<aixm:markingSecondColour>WHITE</aixm:markingSecondColour>
 							<aixm:horizontalProjection_linearExtent>
 								<aixm:ElevatedCurve srsName="urn:ogc:def:crs:EPSG::4326" gml:id="crv12456">
 									<gml:segments>
@@ -83918,7 +83921,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<!-- frangible not required by PANS-AIM -->
 							<aixm:frangible>NO</aixm:frangible>
 							<!-- visibleMaterial not required by PANS-AIM but contained in Appendix 1 "Aeronautical Data Catalogue" ("Material")-->
-							<aixm:visibleMaterial xsi:nil="true" nilReason="inapplicable"/>
+							<aixm:visibleMaterial>ADOBE_BRICK</aixm:visibleMaterial>
 							<!-- part designator is not required by PANS-AIM (see VerticalStructure.name) but may be used for multiple part obstacles. -->
 							<aixm:designator xsi:nil="true" nilReason="inapplicable"/>
 							<!-- horizontalProjection required by PANS-AIM Table A6-2 "horizontal position" and ENR 5.4,AD 2/3.10 "obstacle position" -->
@@ -84040,6 +84043,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<aixm:verticalExtent uom="M">26.0</aixm:verticalExtent>
 							<aixm:verticalExtentAccuracy uom="M">3</aixm:verticalExtentAccuracy>
 							<aixm:type>CRANE</aixm:type>
+							<aixm:visibleMaterial>ADOBE_BRICK</aixm:visibleMaterial>
 							<aixm:horizontalProjection_location>
 								<aixm:ElevatedPoint srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID_376">
 									<gml:pos>52.3727777777778 -31.9422222222222</gml:pos>
@@ -84737,6 +84741,8 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<aixm:verticalExtent uom="M">20.0</aixm:verticalExtent>
 							<aixm:verticalExtentAccuracy>0.5</aixm:verticalExtentAccuracy>
 							<aixm:type>BUILDING</aixm:type>
+							<aixm:visibleMaterial>ADOBE_BRICK</aixm:visibleMaterial>
+							<aixm:mobile>True</aixm:mobile>
 							<aixm:horizontalProjection_surfaceExtent>
 								<aixm:ElevatedSurface srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID_227">
 									<gml:patches>
