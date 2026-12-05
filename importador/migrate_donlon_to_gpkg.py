@@ -93,8 +93,26 @@ RUNWAY_CENTRELINE_DECLARED_DISTANCE_SOURCE_PATH = (
     "RunwayCentrelinePoint > associatedDeclaredDistance > RunwayDeclaredDistance > "
     "declaredValue > RunwayDeclaredDistanceValue > distance"
 )
-# The onRunway reference points at the RunwayDirection the point sits on.
-RUNWAY_CENTRELINE_ONRUNWAY_SOURCE_PATH = "RunwayCentrelinePoint > onRunway"
+# The AIXM onRunway reference points at the RunwayDirection; the AGFS link
+# resolves that direction's usedRunway to the Runway.
+RUNWAY_CENTRELINE_ONRUNWAY_SOURCE_PATH = (
+    "RunwayCentrelinePoint > onRunway > RunwayDirection > usedRunway > Runway"
+)
+# RunwayDirection points at its Runway through usedRunway.
+RUNWAY_DIRECTION_USEDRUNWAY_DESIGNATOR_SOURCE_PATH = (
+    "RunwayDirection > usedRunway > Runway > designator"
+)
+# RunwayDirection links to centreline points by the point's onRunway reference
+# (RunwayCentrelinePoint -> onRunway -> this RunwayDirection) and role.
+RUNWAY_DIRECTION_THRESHOLD_SOURCE_PATH = (
+    "RunwayCentrelinePoint[role=THR|DISTHR] > onRunway > RunwayDirection (threshold)"
+)
+RUNWAY_DIRECTION_RUNWAY_END_SOURCE_PATH = (
+    "RunwayCentrelinePoint[role=END] > onRunway > RunwayDirection (runwayEnd)"
+)
+RUNWAY_DIRECTION_DEPARTURE_END_SOURCE_PATH = (
+    "RunwayCentrelinePoint[role=START_RUN] > onRunway > RunwayDirection (departureEndOfRunway)"
+)
 AERODROME_INDICATOR_PATH = (
     "apronLocation > ApronElement > associatedApron > Apron > "
     "associatedAirportHeliport > AirportHeliport > locationIndicatorICAO"
@@ -226,6 +244,11 @@ DEFINED_AGFS_MAPPINGS = {
     "surfaceProperties_surfaceCondition": "SurfaceCharacteristics > surfaceCondition",
     "touchDownZoneElevation_value": "elevationTDZ",
     "touchDownZoneElevation_uom": "elevationTDZ > uom",
+    "touchDownZoneSlope": "slopeTDZ",
+    "usedRunway_designator": RUNWAY_DIRECTION_USEDRUNWAY_DESIGNATOR_SOURCE_PATH,
+    "threshold": RUNWAY_DIRECTION_THRESHOLD_SOURCE_PATH,
+    "runwayEnd": RUNWAY_DIRECTION_RUNWAY_END_SOURCE_PATH,
+    "departureEndOfRunway": RUNWAY_DIRECTION_DEPARTURE_END_SOURCE_PATH,
     "type": "position",
     "usage": "role",
     # ElevatedPoint (any feature type)
@@ -427,9 +450,13 @@ def feature_field_mapping(
             destination = "touchDownZoneElevation_value"
         if feature_type == "RunwayDirection" and path.endswith(" > elevationTDZ > uom"):
             destination = "touchDownZoneElevation_uom"
+        if feature_type == "RunwayDirection" and path.endswith(" > slopeTDZ"):
+            destination = "touchDownZoneSlope"
         if feature_type == "RunwayDirectionLightSystem" and path.endswith(" > position"):
             destination = "type"
-        if feature_type == "RunwayCentrelinePoint" and path.endswith(" > onRunway"):
+        if feature_type == "RunwayCentrelinePoint" and (
+            path.endswith(" > onRunway") or path.endswith(" > isLocatedOn")
+        ):
             destination = (
                 "onRunway_identifier" if "onRunway_identifier" in columns else None
             )
@@ -1912,14 +1939,29 @@ def normalize_runway_direction_values(element: ET.Element, values: dict[str, obj
         (candidate for candidate in element.iter() if local_name(candidate.tag) == "elevationTDZ"),
         None,
     )
-    if elevation is None:
-        return
-    value = scalar_text(elevation)
-    if value is not None:
-        values["touchDownZoneElevation_value"] = value
-    unit = elevation.attrib.get("uom")
-    if unit is not None:
-        values["touchDownZoneElevation_uom"] = unit
+    if elevation is not None:
+        value = scalar_text(elevation)
+        if value is not None:
+            values["touchDownZoneElevation_value"] = value
+        unit = elevation.attrib.get("uom")
+        if unit is not None:
+            values["touchDownZoneElevation_uom"] = unit
+
+    slope = next(
+        (candidate for candidate in element.iter() if local_name(candidate.tag) == "slopeTDZ"),
+        None,
+    )
+    if slope is not None:
+        value = scalar_text(slope)
+        if value is not None:
+            try:
+                number = float(value)
+            except ValueError:
+                values["touchDownZoneSlope"] = value
+            else:
+                values["touchDownZoneSlope"] = (
+                    int(number) if number.is_integer() else number
+                )
 
 
 def normalize_runway_direction_light_system_values(
@@ -1970,6 +2012,7 @@ def normalize_elevated_point_values(
 def normalize_runway_centreline_point_values(
     element: ET.Element,
     values: dict[str, object],
+    direction_runways: dict[str, str] | None = None,
 ) -> None:
     role = next(
         (candidate for candidate in element.iter() if local_name(candidate.tag) == "role"),
@@ -1991,14 +2034,20 @@ def normalize_runway_centreline_point_values(
         (
             candidate
             for candidate in element.iter()
-            if local_name(candidate.tag) == "onRunway"
+            if local_name(candidate.tag) in {"onRunway", "isLocatedOn"}
         ),
         None,
     )
     if on_runway is not None:
         runway_direction_id = element_reference(on_runway)
         if runway_direction_id:
-            values["onRunway_identifier"] = runway_direction_id
+            runway_id = (
+                direction_runways.get(runway_direction_id)
+                if direction_runways
+                else None
+            )
+            if runway_id:
+                values["onRunway_identifier"] = runway_id
 
     records: list[dict[str, object]] = []
     for container in element.iter():
@@ -3596,6 +3645,165 @@ def collect_runway_aerodrome_references(
     return contributions
 
 
+def collect_runway_designators(members: list[ET.Element]) -> dict[str, str]:
+    """Index Runway designators by Runway UUID."""
+    designators: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "Runway":
+            continue
+        feature_id = reference_value(feature_identifier(feature) or "")
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        designator = next(
+            (
+                scalar_text(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "designator"
+            ),
+            None,
+        )
+        if designator:
+            designators[feature_id] = designator
+    return designators
+
+
+def apply_runway_direction_usedrunway_reference(
+    connection: sqlite3.Connection,
+    table: str,
+    feature_type: str,
+    values: dict[str, object],
+    runway_designators: dict[str, str] | None,
+) -> str | None:
+    """Populate RunwayDirection.usedRunway_designator via the usedRunway link."""
+    if feature_type != "RunwayDirection" or not runway_designators:
+        return None
+    column = "usedRunway_designator"
+    if column not in table_columns(connection, table):
+        return None
+    runway_id = values.get("usedRunway")
+    if runway_id is None:
+        return None
+    designator = runway_designators.get(reference_value(str(runway_id)))
+    if not designator:
+        return None
+    values[column] = designator
+    return column
+
+
+def collect_runway_direction_centreline_points(
+    members: list[ET.Element],
+) -> dict[str, dict[str, str]]:
+    """Map RunwayDirection UUIDs to their key RunwayCentrelinePoint UUIDs.
+
+    Links are resolved by following RunwayCentrelinePoint.onRunway (or
+    isLocatedOn) to the RunwayDirection and selecting by AIXM role:
+    - threshold: role THR (preferred) or DISTHR
+    - runwayEnd: role END
+    - departureEndOfRunway: role START_RUN
+    """
+    refs: dict[str, dict[str, str]] = {}
+    role_rank = {"THR": 2, "DISTHR": 1, "END": 1, "START_RUN": 1}
+    role_to_field = {
+        "THR": "threshold",
+        "DISTHR": "threshold",
+        "END": "runwayEnd",
+        "START_RUN": "departureEndOfRunway",
+    }
+    chosen_rank: dict[tuple[str, str], int] = {}
+    for feature in members:
+        if local_name(feature.tag) != "RunwayCentrelinePoint":
+            continue
+        feature_id = reference_value(feature_identifier(feature) or "")
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        direction_id = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) in {"onRunway", "isLocatedOn"}
+            ),
+            None,
+        )
+        role = next(
+            (
+                scalar_text(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "role"
+            ),
+            None,
+        )
+        field = role_to_field.get(role or "")
+        if not direction_id or not field:
+            continue
+        rank = role_rank.get(role or "", 0)
+        key = (direction_id, field)
+        if key in chosen_rank and rank <= chosen_rank[key]:
+            continue
+        refs.setdefault(direction_id, {})[field] = feature_id
+        chosen_rank[key] = rank
+    return refs
+
+
+def apply_runway_direction_centreline_references(
+    connection: sqlite3.Connection,
+    table: str,
+    feature_type: str,
+    feature_id: str,
+    values: dict[str, object],
+    runway_direction_points: dict[str, dict[str, str]] | None,
+) -> list[str]:
+    """Populate RunwayDirection links to its threshold/end centreline points."""
+    if feature_type != "RunwayDirection" or not runway_direction_points:
+        return []
+    refs = runway_direction_points.get(reference_value(feature_id))
+    if not refs:
+        return []
+    columns = table_columns(connection, table)
+    applied: list[str] = []
+    for column in ("threshold", "runwayEnd", "departureEndOfRunway"):
+        point_id = refs.get(column)
+        if point_id and column in columns:
+            values[column] = point_id
+            applied.append(column)
+    return applied
+
+
+def collect_runway_direction_runways(
+    members: list[ET.Element],
+) -> dict[str, str]:
+    """Index the Runway UUID used by each RunwayDirection."""
+    direction_runways: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "RunwayDirection":
+            continue
+        feature_id = reference_value(feature_identifier(feature) or "")
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        runway_id = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "usedRunway"
+            ),
+            None,
+        )
+        if runway_id:
+            direction_runways[feature_id] = runway_id
+    return direction_runways
+
+
 def collect_runway_centreline_aerodrome_indicators(
     members: list[ET.Element],
     airport_indicators: dict[str, str],
@@ -3669,7 +3877,7 @@ def collect_runway_centreline_aerodrome_indicators(
             (
                 element_reference(element)
                 for element in time_slice.iter()
-                if local_name(element.tag) == "onRunway"
+                if local_name(element.tag) in {"onRunway", "isLocatedOn"}
             ),
             None,
         )
@@ -3936,6 +4144,9 @@ def import_feature(
     apron_supply_services: dict[str, str] | None = None,
     airport_indicators: dict[str, str] | None = None,
     runway_centreline_indicators: dict[str, str] | None = None,
+    runway_designators: dict[str, str] | None = None,
+    runway_direction_points: dict[str, dict[str, str]] | None = None,
+    runway_direction_runways: dict[str, str] | None = None,
 ) -> str | None:
     feature_type = local_name(feature.tag)
     table = target_table(feature_type, available, feature)
@@ -4026,6 +4237,21 @@ def import_feature(
             runway_centreline_indicators,
         )
     )
+    runway_direction_usedrunway_column = apply_runway_direction_usedrunway_reference(
+        connection,
+        table,
+        feature_type,
+        values,
+        runway_designators,
+    )
+    runway_direction_centreline_columns = apply_runway_direction_centreline_references(
+        connection,
+        table,
+        feature_type,
+        feature_id,
+        values,
+        runway_direction_points,
+    )
     if feature_type == "ApproachLightingSystem":
         normalize_approach_lighting_system_values(time_slice, values)
     if feature_type == "VisualGlideSlopeIndicator":
@@ -4037,7 +4263,9 @@ def import_feature(
     if feature_type == "RunwayDirectionLightSystem":
         normalize_runway_direction_light_system_values(time_slice, values)
     if feature_type == "RunwayCentrelinePoint":
-        normalize_runway_centreline_point_values(time_slice, values)
+        normalize_runway_centreline_point_values(
+            time_slice, values, runway_direction_runways
+        )
     mapping = (
         feature_field_mapping(
             connection,
@@ -4098,6 +4326,30 @@ def import_feature(
         mapping[RUNWAY_CENTRELINE_AERODROME_SOURCE_PATH] = (
             runway_centreline_aerodrome_column
         )
+    if runway_direction_usedrunway_column:
+        for source in [
+            source
+            for source, destination in mapping.items()
+            if destination == runway_direction_usedrunway_column
+            or source.endswith(" > usedRunway")
+        ]:
+            del mapping[source]
+        mapping[RUNWAY_DIRECTION_USEDRUNWAY_DESIGNATOR_SOURCE_PATH] = (
+            runway_direction_usedrunway_column
+        )
+    for column in runway_direction_centreline_columns:
+        for source in [
+            source
+            for source, destination in mapping.items()
+            if destination == column
+        ]:
+            del mapping[source]
+        if column == "threshold":
+            mapping[RUNWAY_DIRECTION_THRESHOLD_SOURCE_PATH] = column
+        elif column == "runwayEnd":
+            mapping[RUNWAY_DIRECTION_RUNWAY_END_SOURCE_PATH] = column
+        elif column == "departureEndOfRunway":
+            mapping[RUNWAY_DIRECTION_DEPARTURE_END_SOURCE_PATH] = column
     if feature_type == "RunwayCentrelinePoint":
         declared_distance_column = "associatedDeclaredDistances"
         if declared_distance_column in table_columns(connection, table):
@@ -4113,7 +4365,9 @@ def import_feature(
         on_runway_column = "onRunway_identifier"
         if on_runway_column in table_columns(connection, table):
             for source in [
-                source for source in mapping if source.endswith(" > onRunway")
+                source
+                for source in mapping
+                if source.endswith(" > onRunway") or source.endswith(" > isLocatedOn")
             ]:
                 del mapping[source]
             mapping[RUNWAY_CENTRELINE_ONRUNWAY_SOURCE_PATH] = on_runway_column
@@ -4407,6 +4661,25 @@ def main() -> None:
             in table_columns_by_name.get("RunwayCentrelinePoint", set())
             else {}
         )
+        runway_designators = (
+            collect_runway_designators(members)
+            if "RunwayDirection" in available
+            and "usedRunway_designator"
+            in table_columns_by_name.get("RunwayDirection", set())
+            else {}
+        )
+        runway_direction_points = (
+            collect_runway_direction_centreline_points(members)
+            if "RunwayDirection" in available
+            and {"threshold", "runwayEnd", "departureEndOfRunway"}
+            & table_columns_by_name.get("RunwayDirection", set())
+            else {}
+        )
+        runway_direction_runways = (
+            collect_runway_direction_runways(members)
+            if "RunwayCentrelinePoint" in available
+            else {}
+        )
         reported_apron_ids = {
             str(contribution["id"])
             for contribution in reported_apron_relationships
@@ -4517,6 +4790,9 @@ def main() -> None:
                 apron_supply_services,
                 airport_indicators,
                 runway_centreline_indicators,
+                runway_designators,
+                runway_direction_points,
+                runway_direction_runways,
             )
             if imported_table is None:
                 report.record_skip(feature_type)

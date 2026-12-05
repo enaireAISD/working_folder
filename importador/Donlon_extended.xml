@@ -6885,6 +6885,11 @@ Editorial note: this license is an instance of the BSD license template as provi
 					</gml:validTime>
 					<aixm:interpretation>BASELINE</aixm:interpretation>
 					<aixm:sequenceNumber>2</aixm:sequenceNumber>
+					<aixm:availability>
+						<aixm:ManoeuvringAreaAvailability>
+							<aixm:operationalStatus>NORMAL</aixm:operationalStatus>
+						</aixm:ManoeuvringAreaAvailability>
+					</aixm:availability>
 					<aixm:featureLifetime>
 						<gml:TimePeriod gml:id="ltILURU95">
 							<gml:beginPosition>2009-01-01T00:00:00Z</gml:beginPosition>
@@ -6893,6 +6898,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 					</aixm:featureLifetime>
 					<aixm:designator>09L</aixm:designator>
 					<aixm:trueBearing>84.28</aixm:trueBearing>
+					<aixm:precisionApproachGuidance>NON_PRECISION</aixm:precisionApproachGuidance>
 					<!-- was changed from 85.23 to 84.28-->
 					<!-- GIS 84.29 (measured from THR09L to new START RUN 27R)-->
 					<!-- EUROCONTROL DQTS tool 84.28 (measured from THR09L to new START RUN 27R)-->
@@ -6929,6 +6935,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<!-- EUROCONTROL DQTS tool 264.318 (measured from new START_RUN to 09L)-->
 					<aixm:trueBearingAccuracy>0.01</aixm:trueBearingAccuracy>
 					<aixm:elevationTDZ uom="M">17.0</aixm:elevationTDZ>
+					<aixm:slopeTDZ>5</aixm:slopeTDZ>
 					<!-- Not required by PANS-AIM for the minimum AIP data set. -->
 					<!-- was changed from 20.5 to 17.0 (aern. charts doc value)  DISTHR elev=16.5m, more realystic  -->
 					<aixm:usedRunway xlink:href="urn:uuid:9e51668f-bf8a-4f5b-ba6e-27087972b9b8" xlink:title="RWY_EADD_09L_27R"/>

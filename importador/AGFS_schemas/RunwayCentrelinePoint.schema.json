@@ -23,7 +23,13 @@
                             "geoidUndulation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": [ "value", "uom" ] },
                             "verticalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": [ "value", "uom" ] },
                             "verticalResolution": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": [ "value", "uom" ] },
-                            "onRunway_identifier": { "type": "string" },
+                            "onRunway_identifier": {
+                                "title": "On runway ",
+                                "description": "Reference to the Runway this centreline point is located on (AIXM onRunway and further link to Runway).",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "Runway",
+                                "type": "string"
+                            },
                             "usage": { "type": "string", "enum": [ "AIMING_POINT", "DISPLACED_THRESHOLD", "END_OF_RUNWAY_DIRECTION", "LAND_AND_HOLD_SHORT_OPERATION_POINT", "REPORTING_POINT", "RUNWAY_CENTRELINE_POINT", "START_OF_RUNWAY_DIRECTION", "START_OF_TAKE_OFF_RUN", "LANDING_THRESHOLD_POINT", "TOUCHDOWN_ZONE" ] },
                             "startValidity": { "type": "string", "format": "date-time" },
                             "endValidity": { "type": "string", "format": "date-time" },

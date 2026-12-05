@@ -19,17 +19,32 @@
                         "properties": {
                             "annotation": { "type": "string" },
                             "designator": { "type": "string" }, 
-                            "associatedDeclaredDistance": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
-                            "associatedDeclaredDistance_type": { "type": "string", "enum": [ "ASDA", "DISPLACED_THRESHOLD", "LDA", "LDAH", "RTODAH", "TODA", "TODAH", "TORA" ] },
-                            "availability_operationalStatus": { "type": "string", "enum": [ "CLOSED", "LIMITED", "NORMAL" ] },
-                            "availability_usage_operation": { "type": "string", "enum": [ "AIRSHOW", "ALL", "CROSSING", "LANDING", "TAKEOFF", "TAXIING", "TOUCH_AND_GO", "TRAIN_APPROACH" ] },
-                            "availability_usage_type": { "type": "string", "enum": [ "CONDITIONAL", "FORBIDDEN", "PERMISSION", "RESERVATION" ] },
                             "precisionApproachGuidance": { "type": "string", "enum": [ "PRECISION_APPROACH_RUNWAY_CATEGORY_I", "PRECISION_APPROACH_RUNWAY_CATEGORY_II", "PRECISION_APPROACH_RUNWAY_CATEGORY_III_A", "PRECISION_APPROACH_RUNWAY_CATEGORY_III_B", "PRECISION_APPROACH_RUNWAY_CATEGORY_III_C", "PRECISION_APPROACH_RUNWAY_CATEGORY_III_D", "MLS_PRECISION_APPROACH_RUNWAY", "NON_INSTRUMENT_RUNWAY", "NON_PRECISION_APROACH_RUNWAY" ] },
-                            "thresholdToThresholdGradientSlope": { "type": "number" },
                             "touchDownZoneElevation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "NM", "KM", "M", "FT", "MI", "CM" ] } }, "required": [ "value", "uom" ] },
                             "touchDownZoneSlope": { "type": "number" },
-                            "truebearing": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "ARCMINUTE", "ARCSECOND", "DEG", "GRADIAN", "RAD" ] } }, "required": ["value", "uom"] },
+                            "trueBearing": { "type": "number"},
                             "usedRunway_designator": { "type": "string" },
+                            "threshold": {
+                                "title": "Threshold",
+                                "description": "Reference to the RunwayCentrelinePoint associated with this RunwayDirection that represents the threshold (usage LANDING_THRESHOLD_POINT or DISPLACED_THRESHOLD; AIXM role THR or DISTHR; onRunway = this RunwayDirection).",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "RunwayCentrelinePoint",
+                                "type": "string"
+                            },
+                            "runwayEnd": {
+                                "title": "Runway end",
+                                "description": "Reference to the RunwayCentrelinePoint associated with this RunwayDirection that represents the end of the runway direction (usage END_OF_RUNWAY_DIRECTION; AIXM role END; onRunway = this RunwayDirection).",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "RunwayCentrelinePoint",
+                                "type": "string"
+                            },
+                            "departureEndOfRunway": {
+                                "title": "Departure end of runway",
+                                "description": "Reference to the RunwayCentrelinePoint associated with this RunwayDirection that represents the departure end / start of take-off run (usage START_OF_TAKE_OFF_RUN; AIXM role START_RUN; onRunway = this RunwayDirection).",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "RunwayCentrelinePoint",
+                                "type": "string"
+                            },
                             "startValidity": { "type": "string", "format": "date-time" },
                             "endValidity": { "type": "string", "format": "date-time" },
                             "startEntityLifetime": { "type": "string", "format": "date-time" },
