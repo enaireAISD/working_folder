@@ -24,12 +24,11 @@
                                 "x-ogc-collectionId": "RunwayDirection",
                                 "type": "string"
                             },
-                            "category": { "type": "string", "enum": [ "EDGE", "IN-RWY", "STATUS" ] },
+                            "category": { "type": "string", "enum": [ "EDGE", "CL", "TDZ", "DTHR", "THR", "END" ] },
                             "colour": { "type": "string", "enum": [ "AMBER", "BLACK", "BLUE", "BROWN", "GREEN", "GREY", "LIGHT_GREY", "MAGENTA", "ORANGE", "PINK", "PURPLE", "RED", "VIOLET", "WHITE", "YELLOW" ] },
                             "intensityLevel": { "type": "string", "enum": [ "LIH", "LIL", "LIL_LIH", "LIM", "PREDETERMINED" ] },
                             "length": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
                             "spacing": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
-                            "type": { "type": "string", "enum": [ "LAHSO", "RCLS", "TAXIWAY_CENTERLINE_LEAD_OFF_LIGHTS", "TAXIWAY_CENTERLINE_LEAD_ON_LIGHTS", "TDZL", "POSITION_LIGHT", "RUNWAY_INTERSECTION_LIGHT", "TAKEOFF_HOLD_LIGHT" ] },
                             "startValidity": { "type": "string", "format": "date-time" },
                             "endValidity": { "type": "string", "format": "date-time" },
                             "startEntityLifetime": { "type": "string", "format": "date-time" },

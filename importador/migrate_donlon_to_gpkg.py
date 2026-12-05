@@ -102,6 +102,13 @@ RUNWAY_CENTRELINE_ONRUNWAY_SOURCE_PATH = (
 RUNWAY_DIRECTION_USEDRUNWAY_DESIGNATOR_SOURCE_PATH = (
     "RunwayDirection > usedRunway > Runway > designator"
 )
+# RunwayDirectionLightSystem resolves its aerodrome through the associated
+# RunwayDirection -> usedRunway (Runway) -> associatedAirportHeliport.
+RUNWAY_DIRECTION_LIGHT_SYSTEM_AERODROME_SOURCE_PATH = (
+    "RunwayDirectionLightSystem > associatedRunwayDirection > RunwayDirection > "
+    "usedRunway > Runway > associatedAirportHeliport > AirportHeliport > "
+    "locationIndicatorICAO"
+)
 # RunwayDirection links to centreline points by the point's onRunway reference
 # (RunwayCentrelinePoint -> onRunway -> this RunwayDirection) and role.
 RUNWAY_DIRECTION_THRESHOLD_SOURCE_PATH = (
@@ -197,6 +204,14 @@ DEFINED_AGFS_MAPPINGS = {
         "ApronElement": APRON_ELEMENT_AERODROME_SOURCE_PATH,
         "Runway": RUNWAY_AERODROME_SOURCE_PATH,
         "RunwayCentrelinePoint": RUNWAY_CENTRELINE_AERODROME_SOURCE_PATH,
+        "RunwayDirectionLightSystem": RUNWAY_DIRECTION_LIGHT_SYSTEM_AERODROME_SOURCE_PATH,
+    },
+    "associatedRunwayDirection": {
+        "RunwayDirectionLightSystem": "associatedRunwayDirection",
+        "VisualGlideSlopeIndicator": "associatedRunwayDirection",
+    },
+    "associatedRunway_identifier": {
+        "RunwayElement": "associatedRunway > Runway",
     },
     "guidanceLineMarking_colour": "MarkingElement > colour",
     "guidanceLineMarking_style": "MarkingElement > style",
@@ -249,7 +264,7 @@ DEFINED_AGFS_MAPPINGS = {
     "threshold": RUNWAY_DIRECTION_THRESHOLD_SOURCE_PATH,
     "runwayEnd": RUNWAY_DIRECTION_RUNWAY_END_SOURCE_PATH,
     "departureEndOfRunway": RUNWAY_DIRECTION_DEPARTURE_END_SOURCE_PATH,
-    "type": "position",
+    "category": {"RunwayDirectionLightSystem": "position"},
     "usage": "role",
     # ElevatedPoint (any feature type)
     "elevation_value": "ElevatedPoint > elevation",
@@ -453,7 +468,21 @@ def feature_field_mapping(
         if feature_type == "RunwayDirection" and path.endswith(" > slopeTDZ"):
             destination = "touchDownZoneSlope"
         if feature_type == "RunwayDirectionLightSystem" and path.endswith(" > position"):
-            destination = "type"
+            destination = "category"
+        if feature_type in {"RunwayDirectionLightSystem", "VisualGlideSlopeIndicator"} and path.endswith(
+            " > associatedRunwayDirection"
+        ):
+            destination = (
+                "associatedRunwayDirection"
+                if "associatedRunwayDirection" in columns
+                else None
+            )
+        if feature_type == "RunwayElement" and path.endswith(" > associatedRunway"):
+            destination = (
+                "associatedRunway_identifier"
+                if "associatedRunway_identifier" in columns
+                else None
+            )
         if feature_type == "RunwayCentrelinePoint" and (
             path.endswith(" > onRunway") or path.endswith(" > isLocatedOn")
         ):
@@ -1975,7 +2004,7 @@ def normalize_runway_direction_light_system_values(
     if position is not None:
         value = scalar_text(position)
         if value is not None:
-            values["type"] = value
+            values["category"] = value
 
 
 def normalize_elevated_point_values(
@@ -3910,6 +3939,112 @@ def apply_runway_centreline_aerodrome_reference(
     return column
 
 
+def collect_runway_direction_light_system_aerodrome_indicators(
+    members: list[ET.Element],
+    airport_indicators: dict[str, str],
+) -> dict[str, str]:
+    """Resolve aerodrome indicators for RunwayDirectionLightSystem features.
+
+    A light system links to a RunwayDirection through ``associatedRunwayDirection``,
+    the direction links to its Runway through ``usedRunway``, and the Runway links
+    to its aerodrome through ``associatedAirportHeliport``. The resulting map is
+    keyed by RunwayDirectionLightSystem UUID.
+    """
+    if not airport_indicators:
+        return {}
+
+    runway_airports: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "Runway":
+            continue
+        feature_id = reference_value(feature_identifier(feature) or "")
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        airport_id = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "associatedAirportHeliport"
+            ),
+            None,
+        )
+        if airport_id:
+            runway_airports[feature_id] = airport_id
+
+    direction_runways: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "RunwayDirection":
+            continue
+        feature_id = reference_value(feature_identifier(feature) or "")
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        runway_id = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "usedRunway"
+            ),
+            None,
+        )
+        if runway_id:
+            direction_runways[feature_id] = runway_id
+
+    indicators: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "RunwayDirectionLightSystem":
+            continue
+        feature_id = reference_value(feature_identifier(feature) or "")
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        direction_id = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "associatedRunwayDirection"
+            ),
+            None,
+        )
+        runway_id = direction_runways.get(direction_id) if direction_id else None
+        airport_id = runway_airports.get(runway_id) if runway_id else None
+        indicator = airport_indicators.get(airport_id) if airport_id else None
+        if indicator:
+            indicators[feature_id] = indicator
+    return indicators
+
+
+def apply_runway_direction_light_system_aerodrome_reference(
+    connection: sqlite3.Connection,
+    table: str,
+    feature_type: str,
+    feature_id: str,
+    values: dict[str, object],
+    runway_direction_light_system_indicators: dict[str, str] | None,
+) -> str | None:
+    """Populate a light system's aerodrome indicator via associatedRunwayDirection."""
+    if feature_type != "RunwayDirectionLightSystem" or not runway_direction_light_system_indicators:
+        return None
+    column = "associatedAerodrome_locationIndicatorICAO"
+    if column not in table_columns(connection, table):
+        return None
+    indicator = runway_direction_light_system_indicators.get(reference_value(feature_id))
+    if not indicator:
+        return None
+    values[column] = indicator
+    return column
+
+
 def apply_apron_element_apron_reference(
     connection: sqlite3.Connection,
     table: str,
@@ -4147,6 +4282,7 @@ def import_feature(
     runway_designators: dict[str, str] | None = None,
     runway_direction_points: dict[str, dict[str, str]] | None = None,
     runway_direction_runways: dict[str, str] | None = None,
+    runway_direction_light_system_indicators: dict[str, str] | None = None,
 ) -> str | None:
     feature_type = local_name(feature.tag)
     table = target_table(feature_type, available, feature)
@@ -4237,6 +4373,16 @@ def import_feature(
             runway_centreline_indicators,
         )
     )
+    runway_direction_light_system_aerodrome_column = (
+        apply_runway_direction_light_system_aerodrome_reference(
+            connection,
+            table,
+            feature_type,
+            feature_id,
+            values,
+            runway_direction_light_system_indicators,
+        )
+    )
     runway_direction_usedrunway_column = apply_runway_direction_usedrunway_reference(
         connection,
         table,
@@ -4266,6 +4412,10 @@ def import_feature(
         normalize_runway_centreline_point_values(
             time_slice, values, runway_direction_runways
         )
+    if feature_type == "RunwayElement":
+        associated_runway = values.get("associatedRunway")
+        if associated_runway is not None:
+            values["associatedRunway_identifier"] = reference_value(str(associated_runway))
     mapping = (
         feature_field_mapping(
             connection,
@@ -4325,6 +4475,16 @@ def import_feature(
             del mapping[source]
         mapping[RUNWAY_CENTRELINE_AERODROME_SOURCE_PATH] = (
             runway_centreline_aerodrome_column
+        )
+    if runway_direction_light_system_aerodrome_column:
+        for source in [
+            source
+            for source, destination in mapping.items()
+            if destination == runway_direction_light_system_aerodrome_column
+        ]:
+            del mapping[source]
+        mapping[RUNWAY_DIRECTION_LIGHT_SYSTEM_AERODROME_SOURCE_PATH] = (
+            runway_direction_light_system_aerodrome_column
         )
     if runway_direction_usedrunway_column:
         for source in [
@@ -4622,6 +4782,7 @@ def main() -> None:
             "Runway",
             "RunwayDirection",
             "RunwayCentrelinePoint",
+            "RunwayDirectionLightSystem",
         } & available:
             airport_indicators = collect_airport_indicators(members)
         if {"AircraftStand", "ApronElement"} & available:
@@ -4659,6 +4820,15 @@ def main() -> None:
             if "RunwayCentrelinePoint" in available
             and "associatedAerodrome_locationIndicatorICAO"
             in table_columns_by_name.get("RunwayCentrelinePoint", set())
+            else {}
+        )
+        runway_direction_light_system_indicators = (
+            collect_runway_direction_light_system_aerodrome_indicators(
+                members, airport_indicators
+            )
+            if "RunwayDirectionLightSystem" in available
+            and "associatedAerodrome_locationIndicatorICAO"
+            in table_columns_by_name.get("RunwayDirectionLightSystem", set())
             else {}
         )
         runway_designators = (
@@ -4793,6 +4963,7 @@ def main() -> None:
                 runway_designators,
                 runway_direction_points,
                 runway_direction_runways,
+                runway_direction_light_system_indicators,
             )
             if imported_table is None:
                 report.record_skip(feature_type)

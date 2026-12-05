@@ -51859,6 +51859,8 @@ Editorial note: this license is an instance of the BSD license template as provi
                     </aixm:element>
 
                     <aixm:position>EDGE</aixm:position>
+										<aixm:intensityLevel>LIM</aixm:intensityLevel>
+										<aixm:colour>RED</aixm:colour>
                     <aixm:associatedRunwayDirection xlink:href="urn:uuid:c8455a6b-9319-4bb7-b797-08e644342d64"/>
                 </aixm:RunwayDirectionLightSystemTimeSlice>
             </aixm:timeSlice>
