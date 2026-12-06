@@ -9077,8 +9077,23 @@ Editorial note: this license is an instance of the BSD license template as provi
 						</gml:TimePeriod>
 					</aixm:featureLifetime>
 					<aixm:associatedRunway xlink:href="urn:uuid:9e51668f-bf8a-4f5b-ba6e-27087972b9b8"/>
+					<aixm:type>NORMAL</aixm:type>
+					<aixm:surfaceProperties>
+						<aixm:SurfaceCharacteristics gml:id="ID_APNELEM_ID_191">
+							<aixm:composition>ASPH</aixm:composition>
+							<aixm:classPCN>80</aixm:classPCN>
+							<aixm:pavementTypePCN>RIGID</aixm:pavementTypePCN>
+							<aixm:pavementSubgradePCN>B</aixm:pavementSubgradePCN>
+							<aixm:maxTyrePressurePCN>W</aixm:maxTyrePressurePCN>
+							<aixm:evaluationMethodPCN>TECH</aixm:evaluationMethodPCN>
+						</aixm:SurfaceCharacteristics>
+					</aixm:surfaceProperties>
 					<aixm:extent>
 						<aixm:ElevatedSurface srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID_166">
+							<aixm:horizontalAccuracy uom="M">1</aixm:horizontalAccuracy>
+							<aixm:elevation uom="M">18.0</aixm:elevation>
+							<aixm:geoidUndulation uom="M">1</aixm:geoidUndulation>
+							<aixm:verticalAccuracy uom="M">0.5</aixm:verticalAccuracy>
 							<gml:patches>
 								<gml:PolygonPatch>
 									<gml:exterior>
@@ -42490,10 +42505,16 @@ Editorial note: this license is an instance of the BSD license template as provi
 					</aixm:featureLifetime>
 						<aixm:element>
 						<aixm:MarkingElement gml:id="ID_DCH_01_16_2023_N_1479">
+							<aixm:markingICAOStandard>YES</aixm:markingICAOStandard>
+							<aixm:markingLocation>THR</aixm:markingLocation>
 							<aixm:colour>WHITE</aixm:colour>
 							<aixm:style>SOLID</aixm:style>
 							<aixm:extent_surfaceExtent>
 								<aixm:ElevatedSurface srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID_DCH_01_16_2023_N_1480">
+										<aixm:horizontalAccuracy uom="M">1</aixm:horizontalAccuracy>
+							<aixm:elevation uom="M">18.0</aixm:elevation>
+							<aixm:geoidUndulation uom="M">1</aixm:geoidUndulation>
+							<aixm:verticalAccuracy uom="M">0.5</aixm:verticalAccuracy>
 									<gml:patches>
 										<!--RWY 27R_09L side stripe marking 1-->
 										<gml:PolygonPatch>

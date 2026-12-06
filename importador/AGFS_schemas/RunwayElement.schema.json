@@ -19,17 +19,20 @@
                         "properties": {
                             "aircraftRestriction_icaoIdentifier": { "type": "string" },
                             "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
-                            "associatedRunway_identifier": { "type": "string" },
-                            "associatedRunway_nomialLength": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
-                            "associatedRunway_nomialWidth": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "associatedRunway": {
+                                "title": "Associated runway",
+                                "description": "Reference to the Runway this element belongs to (AIXM associatedRunway).",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "Runway",
+                                "type": "string"
+                            },
+                            
                             "elevation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
                             "geoidUndulation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
                             "horizontalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
-                            "horizontalResolution": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
-                            "length": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
-                            "width": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                           
                             "verticalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
-                            "verticalResolution": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                           
                             "surfaceProperties_classPCN": { "type": "number" },
                             "surfaceProperties_classPCR": { "type": "number" },
                             "surfaceProperties_composition": { "type": "string", "enum": [ "ASPHALT_AND_GRASS", "ASPHALT", "BITUMINOUS_MIX", "BRICK", "CLAY", "CONC", "CONCRETE_AND_ASPHALT", "CONCRETE_AND_GRASS", "CORAL", "EARTH", "GRASS", "GRAVEL", "ICE", "LATERITE", "MACADAM", "MATS", "MEMBRANE", "METAL", "NON_BITUMINOUS_MIX", "PIERCED_STEEL_PLANKING", "SAND", "SNOW", "STONE", "WATER", "WOOD", "ASPHALT_AND_EARTH", "ASPHALT_AND_GRAVEL", "CONCRETE_AND_EARTH", "CONCRETE_AND_GRAVEL", "GRASS_AND_EARTH", "GRASS_AND_GRAVEL" ] },
