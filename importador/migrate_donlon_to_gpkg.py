@@ -225,7 +225,7 @@ DEFINED_AGFS_MAPPINGS = {
     },
     "associatedRunwayDirection": {
         "RunwayDirectionLightSystem": "associatedRunwayDirection",
-        "VisualGlideSlopeIndicator": "associatedRunwayDirection",
+        "VisualGlideSlopeIndicator": "runwayDirection",
     },
     "associatedRunway_identifier": {
         "RunwayElement": "associatedRunway > Runway",
@@ -495,8 +495,16 @@ def feature_field_mapping(
             destination = "touchDownZoneSlope"
         if feature_type == "RunwayDirectionLightSystem" and path.endswith(" > position"):
             destination = "category"
-        if feature_type in {"RunwayDirectionLightSystem", "VisualGlideSlopeIndicator"} and path.endswith(
+        if feature_type == "RunwayDirectionLightSystem" and path.endswith(
             " > associatedRunwayDirection"
+        ):
+            destination = (
+                "associatedRunwayDirection"
+                if "associatedRunwayDirection" in columns
+                else None
+            )
+        if feature_type == "VisualGlideSlopeIndicator" and path.endswith(
+            " > runwayDirection"
         ):
             destination = (
                 "associatedRunwayDirection"
@@ -1995,6 +2003,9 @@ def normalize_visual_glide_slope_indicator_values(
     element: ET.Element,
     values: dict[str, object],
 ) -> None:
+    runway_direction = values.get("runwayDirection")
+    if runway_direction is not None:
+        values["associatedRunwayDirection"] = runway_direction
     height = next(
         (
             candidate
