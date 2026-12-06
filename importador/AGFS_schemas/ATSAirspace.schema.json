@@ -26,7 +26,6 @@
                             "lowerLimit": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] }, "specialHeightValue": { "type": "string", "enum": [ "CEILING", "FLOOR", "GND", "UNL" ] }, "verticalReference": { "type": "string", "enum": [ "MSL", "SFC", "STD", "WGS84" ] } } },
                             "transitionAltitude": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } } },
                             "classification": { "type": "string", "enum": [ "A", "B", "C", "D", "E", "F", "G" ] },
-                            "applicability": { "type": "string" },
                             "satvoiceNumber": { "type": "string" },
                             "satvoicePurpose": { "type": "string" },
                             "ATSUnit": {

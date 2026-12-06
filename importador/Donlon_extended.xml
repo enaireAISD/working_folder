@@ -5123,6 +5123,19 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<aixm:type>CTR</aixm:type>
 					<aixm:designator>EADD</aixm:designator>
 					<aixm:name>DONLON</aixm:name>
+					<aixm:activation>
+						<aixm:AirspaceActivation gml:id="ID_267">
+							<aixm:timeInterval>
+								<aixm:Timesheet gml:id="ID_268">
+									<aixm:day>ANY</aixm:day>
+									<aixm:startTime>00:00</aixm:startTime>
+									<aixm:endTime>00:00</aixm:endTime>
+								</aixm:Timesheet>
+							</aixm:timeInterval>
+							<aixm:activity xsi:nil="true" nilReason="unknown"/>
+							<aixm:status>ACTIVE</aixm:status>
+						</aixm:AirspaceActivation>
+					</aixm:activation>
 					<aixm:class>
 						<aixm:AirspaceLayerClass gml:id="alc1234">
 							<aixm:classification>D</aixm:classification>

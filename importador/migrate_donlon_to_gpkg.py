@@ -202,7 +202,7 @@ DEFINED_AGFS_MAPPINGS = {
     "ATSUnitID": AIRSPACE_UNIT_SOURCE_PATH,
     # Unit callsign/radio data comes from any AIXM *Service feature whose
     # serviceProvider points at the unit.
-    "service_callSign": {
+    "service": {
         "Unit": (
             "Service > call-sign > CallsignDetail "
             "+ Service > radioCommunication > RadioCommunicationChannel"
@@ -658,7 +658,7 @@ def feature_field_mapping(
                     if style_paths
                     else "GuidanceLineMarking > MarkingElement > style"
                 )
-            elif field == "service_callSign" and feature_type == "Unit":
+            elif field == "service" and feature_type == "Unit":
                 source_path = SERVICE_CALLSIGN_SOURCE
             elif field == "timesheet":
                 if feature_type == "Unit":
@@ -2792,7 +2792,7 @@ def collect_unit_service_callsigns(
     to its provider through ``serviceProvider``; its ``call-sign`` supplies the
     call sign/language and every ``radioCommunication`` link is resolved to the
     referenced channel's frequencies. The resulting list is what AGFS stores as
-    the ``service_callSign`` JSON string on ``ATSUnit``.
+    the ``service`` JSON string on ``ATSUnit``.
 
     Also returns one report contribution per Service feature so the dashboard
     can attribute those values to the concrete Service descendant type.
@@ -2867,7 +2867,7 @@ def apply_unit_service_callsign(
     records = unit_service_callsigns.get(feature_id)
     if not records:
         return None
-    column = "service_callSign"
+    column = "service"
     if column not in table_columns(connection, table):
         return None
     values[column] = json.dumps(records, ensure_ascii=False)
@@ -5092,8 +5092,8 @@ def main() -> None:
             if feature_id
         }
         callsign_column = (
-            "service_callSign"
-            if "service_callSign" in table_columns_by_name.get("ATSUnit", set())
+            "service"
+            if "service" in table_columns_by_name.get("ATSUnit", set())
             else None
         )
         reported_service_callsigns = [

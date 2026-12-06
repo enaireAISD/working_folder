@@ -18,8 +18,21 @@
                         "type": "object",
                         "properties": {
                             "name": { "type": "string" },
-                            "service_callSign": { "type": "string" },
-                            "service_language": { "type": "string", "enum": [ "Afrikaans", "Albanian", "Arabic", "Basque", "Belarusian", "Bulgarian", "Catalan", "Chinese", "Croatian", "Czech", "Danish", "Dutch", "English", "Estonian", "Faeroese", "French", "French(Canadian)", "Finnish", "German", "Greek", "Hawaian", "Hebrew", "Hungarian", "Icelandic", "Indonesian", "Italian", "Japanese", "Korean", "Latvian", "Lithuanian", "Malaysian", "Norwegian", "Polish", "Portuguese", "Romanian", "Russian", "Serbian", "Slovak", "Slovenian", "Spanish", "Swahili", "Swedish", "Turkish", "Ukranian" ] },
+                            "service": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "callSign": { "type": "string" },
+                                        "frequencies": {
+                                            "type": "array",
+                                            "items": { "type": "string" }
+                                        },
+                                        "language": { "type": "string" }
+                                    },
+                                    "required": ["callSign"]
+                                }
+                            },
                             "startValidity": { "type": "string", "format": "date-time" },
                             "endValidity": { "type": "string", "format": "date-time" },
                             "startEntityLifetime": { "type": "string", "format": "date-time" },
