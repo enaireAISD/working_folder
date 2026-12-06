@@ -28,11 +28,12 @@
                             "classification": { "type": "string", "enum": [ "A", "B", "C", "D", "E", "F", "G" ] },
                             "satvoiceNumber": { "type": "string" },
                             "satvoicePurpose": { "type": "string" },
-                            "ATSUnit": {
-                                "title": "ATS Unit responsible for the airspace",
+                            "Services": {
+                                "title": "Services provided on the airspace",
+                                "type": "array",
                                 "x-ogc-role": "reference",
-                                "x-ogc-collectionId": "ATSUnit",
-                                "type": "string"
+                                "x-ogc-collectionId": "ATMService",
+                                "items": { "type": "string" }
                             },
                             "startValidity": { "type": "string", "format": "date-time" },
                             "endValidity": { "type": "string", "format": "date-time" },

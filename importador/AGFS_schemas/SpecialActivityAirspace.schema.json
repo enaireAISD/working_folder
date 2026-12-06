@@ -28,11 +28,12 @@
                             "lowerLimit": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] }, "specialHeightValue": { "type": "string", "enum": [ "CEILING", "FLOOR", "GND", "UNL" ] }, "verticalReference": { "type": "string", "enum": [ "MSL", "SFC", "STD", "WGS84" ] } } },                    
                             "riskOfInterception": { "type": "string" },
                             "activationPointOfContact": { "type": "string" },
-                            "ATSUnitID": {
-                                "title": "ATS Unit responsible for the airspace",
+                            "Services": {
+                                "title": "Services provided on the airspace",
+                                "type": "array",
                                 "x-ogc-role": "reference",
-                                "x-ogc-collectionId": "ATSUnit",
-                                "type": "string"
+                                "x-ogc-collectionId": "ATMService",
+                                "items": { "type": "string" }
                             },
                             "startValidity": { "type": "string", "format": "date-time" },
                             "endValidity": { "type": "string", "format": "date-time" },

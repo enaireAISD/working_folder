@@ -51,6 +51,17 @@ FEATURE_TABLES = {
     "OrganisationAuthority": "Organisation",
     "Unit": "ATSUnit",
     "VerticalStructure": "Obstacle",
+    "SearchRescueService": "ATMService",
+    "AirTrafficManagementService": "ATMService",
+    "AirTrafficControlService": "ATMService",
+    "InformationService": "ATMService",
+}
+
+AIRSPACE_SERVICE_TYPES = {
+    "SearchRescueService",
+    "AirTrafficManagementService",
+    "AirTrafficControlService",
+    "InformationService",
 }
 
 # Canonical AIXM source of an airspace's ATSUnit reference.  The value is
@@ -197,15 +208,19 @@ DEFINED_AGFS_MAPPINGS = {
     "lowerLimit_verticalReference": "AirspaceVolume > lowerLimitReference",
     "upperLimit_specialHeightValue": "AirspaceVolume > upperLimit",
     "lowerLimit_specialHeightValue": "AirspaceVolume > lowerLimit",
-    # Airspace <-> ATS unit relationship (AirTrafficControlService)
-    "ATSUnit": AIRSPACE_UNIT_SOURCE_PATH,
-    "ATSUnitID": AIRSPACE_UNIT_SOURCE_PATH,
+    # Airspace <-> ATM service relationship
+    "Services": (
+        "AirTrafficControlService | SearchRescueService | "
+        "AirTrafficManagementService | InformationService"
+        " > timeSlice > *ServiceTimeSlice > clientAirspace"
+    ),
     # Unit callsign/radio data comes from any AIXM *Service feature whose
     # serviceProvider points at the unit.
     "service": {
         "Unit": (
             "Service > call-sign > CallsignDetail "
-            "+ Service > radioCommunication > RadioCommunicationChannel"
+            "+ Service > radioCommunication > RadioCommunicationChannel "
+            "+ Service > type"
         ),
     },
     # Organisation / vertical structure / marking
@@ -1097,7 +1112,7 @@ HTML_REPORT_TEMPLATE = r"""<!doctype html>
 
   <section class="panel">
     <h2>AIXM relationships applied to AGFS</h2>
-    <p class="muted">AirTrafficControlService links an airspace to the ATS unit providing the service. AGFS keeps a single ATSUnit reference on the airspace, so extra associations are dropped and reported here.</p>
+    <p class="muted">ATM service features associated with an airspace through clientAirspace are stored in the AGFS ATMService collection and referenced by the airspace Services array.</p>
     <div id="relationships"></div>
   </section>
 
@@ -1560,7 +1575,7 @@ $("#relationships").innerHTML =
       "<li>" + escapeHtml(warning) + "</li>").join("") + "</ul>"
     : '<p class="muted">None</p>') +
   "<h3>Links</h3>" + (relationships.links.length
-    ? "<div class='table-wrap'><table><thead><tr><th>AIXM service</th><th>Airspace</th><th>ATS unit</th><th>Status</th></tr></thead><tbody>" +
+    ? "<div class='table-wrap'><table><thead><tr><th>AIXM service</th><th>Airspace</th><th>ATMService ID</th><th>Status</th></tr></thead><tbody>" +
       relationships.links.map((link) => {
         const airspace = (link.airspaceDesignator
           ? link.airspaceDesignator + " (" + link.airspace + ")"
@@ -1568,7 +1583,7 @@ $("#relationships").innerHTML =
         const tone = link.status === "applied" ? "ok"
           : (link.status === "dropped" ? "warn" : "no");
         return "<tr><td>" + escapeHtml(link.service) + "</td><td>" +
-          escapeHtml(airspace) + "</td><td>" + escapeHtml(link.unit || "—") +
+          escapeHtml(airspace) + "</td><td>" + escapeHtml(link.service || "—") +
           "</td><td><span class='pill " + tone + "'>" + escapeHtml(link.status) +
           "</span></td></tr>";
       }).join("") + "</tbody></table></div>"
@@ -1758,6 +1773,77 @@ def normalize_unit_values(element: ET.Element, values: dict[str, object]) -> Non
     ``UnitAvailability`` objects.
     """
     timesheets = collect_unit_timesheets(element)
+    if timesheets:
+        values["timesheet"] = json.dumps(timesheets, ensure_ascii=False)
+
+
+def normalize_atm_service_values(
+    feature_type: str,
+    element: ET.Element,
+    values: dict[str, object],
+    unit_names: dict[str, str] | None,
+    channels: dict[str, list[str]] | None,
+) -> None:
+    """Populate the common AGFS ATMService properties from an AIXM Service."""
+    values["serviceType"] = feature_type
+
+    provider_ids = unique_references(
+        element_reference(child)
+        for child in element.iter()
+        if local_name(child.tag) == "serviceProvider"
+    )
+    if provider_ids:
+        provider_name = (unit_names or {}).get(provider_ids[0])
+        if provider_name:
+            values["unitName"] = provider_name
+
+    type_code = service_type_code(element)
+    if type_code:
+        values["type"] = type_code
+
+    details = service_call_sign_details(element)
+    if details:
+        values["callSign"] = details[0]["callSign"]
+        if "language" in details[0]:
+            values["language"] = details[0]["language"]
+
+    frequencies: list[str] = []
+    for child in element.iter():
+        if local_name(child.tag) != "radioCommunication":
+            continue
+        channel_id = element_reference(child)
+        resolved = (channels or {}).get(channel_id or "")
+        if resolved:
+            frequencies.extend(resolved)
+    if frequencies:
+        values["frequencies"] = json.dumps(
+            unique_references(frequencies),
+            ensure_ascii=False,
+        )
+
+    parents = {child: parent for parent in element.iter() for child in parent}
+    timesheets: list[dict[str, object]] = []
+    for candidate in element.iter():
+        if local_name(candidate.tag) != "Timesheet":
+            continue
+        item: dict[str, object] = {}
+        for child in candidate:
+            field = TIMESHEET_FIELD_ALIASES.get(
+                local_name(child.tag), local_name(child.tag)
+            )
+            if field not in TIMESHEET_FIELDS:
+                continue
+            value = scalar_text(child)
+            if value is None:
+                continue
+            if field in TIMESHEET_BOOLEAN_FIELDS:
+                boolean = timesheet_boolean(value)
+                if boolean is not None:
+                    item[field] = boolean
+            else:
+                item[field] = value
+        if item:
+            timesheets.append(item)
     if timesheets:
         values["timesheet"] = json.dumps(timesheets, ensure_ascii=False)
 
@@ -2514,6 +2600,124 @@ def unique_references(values) -> list[str]:
     return list(dict.fromkeys(value for value in values if value))
 
 
+def collect_unit_names(members: list[ET.Element]) -> dict[str, str]:
+    """Index imported Unit names by their AIXM feature identifier."""
+    names: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "Unit":
+            continue
+        feature_id = feature_identifier(feature)
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        name = next(
+            (
+                scalar_text(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "name"
+            ),
+            None,
+        )
+        if name:
+            names[feature_id] = name
+    return names
+
+
+def collect_airspace_service_associations(
+    members: list[ET.Element],
+    available: set[str],
+) -> tuple[dict[str, list[str]], list[dict[str, object]], list[str]]:
+    """Resolve all ATM services linked by ``clientAirspace``.
+
+    Search and rescue, air traffic management, air traffic control and
+    information service features all become ATMService rows.  Their service
+    identifiers are stored in the linked ATSAirspace or
+    SpecialActivityAirspace ``Services`` array.
+    """
+    airspace_index: dict[str, dict[str, object]] = {}
+    for feature in members:
+        if local_name(feature.tag) != "Airspace":
+            continue
+        feature_id = feature_identifier(feature)
+        if not feature_id:
+            continue
+        table = target_table("Airspace", available, feature)
+        if table is not None:
+            time_slice = next(
+                (child for child in feature if local_name(child.tag) == "timeSlice"),
+                feature,
+            )
+            designator = next(
+                (
+                    scalar_text(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == "designator"
+                ),
+                None,
+            )
+            airspace_index[feature_id] = {
+                "table": table,
+                "designator": designator,
+            }
+
+    services_by_airspace: dict[str, list[str]] = {}
+    service_records: list[dict[str, object]] = []
+    warnings: list[str] = []
+    for feature in members:
+        service_type = local_name(feature.tag)
+        if service_type not in AIRSPACE_SERVICE_TYPES:
+            continue
+        service_id = feature_identifier(feature) or feature.attrib.get(f"{{{GML}}}id")
+        if not service_id:
+            warnings.append(f"{service_type} without identifier was ignored.")
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        airspace_ids = unique_references(
+            element_reference(element)
+            for element in time_slice.iter()
+            if local_name(element.tag) == "clientAirspace"
+        )
+        provider_ids = unique_references(
+            element_reference(element)
+            for element in time_slice.iter()
+            if local_name(element.tag) == "serviceProvider"
+        )
+        record: dict[str, object] = {
+            "id": service_id,
+            "type": service_type,
+            "airspaces": [],
+            "providers": provider_ids,
+        }
+        if not airspace_ids:
+            continue
+        for airspace_id in airspace_ids:
+            info = airspace_index.get(airspace_id)
+            if info is None:
+                warnings.append(
+                    f"{service_type} {service_id}: clientAirspace "
+                    f"{airspace_id} is not an imported Airspace."
+                )
+                continue
+            record["airspaces"].append(
+                {
+                    "id": airspace_id,
+                    "table": info["table"],
+                    "designator": info["designator"],
+                }
+            )
+            ids = services_by_airspace.setdefault(airspace_id, [])
+            if service_id not in ids:
+                ids.append(service_id)
+        service_records.append(record)
+    return services_by_airspace, service_records, warnings
+
+
 def collect_air_traffic_control_services(
     members: list[ET.Element],
     available: set[str],
@@ -2566,7 +2770,6 @@ def collect_air_traffic_control_services(
         for feature_id in [feature_identifier(feature)]
         if feature_id
     }
-
     service_records: list[dict[str, object]] = []
     candidates_by_airspace: dict[str, list[dict[str, object]]] = {}
     warnings: list[str] = []
@@ -2699,7 +2902,8 @@ def collect_air_traffic_control_services(
 SERVICE_FREQUENCY_FIELDS = ("frequencyTransmission", "frequencyReception")
 SERVICE_CALLSIGN_SOURCE = (
     "Service > call-sign > CallsignDetail "
-    "+ Service > radioCommunication > RadioCommunicationChannel"
+    "+ Service > radioCommunication > RadioCommunicationChannel "
+    "+ Service > type"
 )
 
 
@@ -2716,7 +2920,8 @@ def service_callsign_source(service_type: str, time_slice: ET.Element) -> str:
     base = f"{service_type} > timeSlice > {slice_type}"
     return (
         f"{base} > call-sign > CallsignDetail "
-        f"+ {base} > radioCommunication > RadioCommunicationChannel"
+        f"+ {base} > radioCommunication > RadioCommunicationChannel "
+        f"+ {base} > type"
     )
 
 
@@ -2781,6 +2986,25 @@ def service_call_sign_details(time_slice: ET.Element) -> list[dict[str, str]]:
     return details
 
 
+def service_type_code(time_slice: ET.Element) -> str | None:
+    """Return the AIXM ``type`` code (TWR, FIS, ...) of a Service time slice."""
+    slice_element = next(
+        (
+            child
+            for child in time_slice
+            if local_name(child.tag).endswith("TimeSlice")
+        ),
+        time_slice,
+    )
+    type_element = next(
+        (child for child in slice_element if local_name(child.tag) == "type"),
+        None,
+    )
+    if type_element is None:
+        return None
+    return scalar_text(type_element)
+
+
 def collect_unit_service_callsigns(
     members: list[ET.Element],
 ) -> tuple[dict[str, list[dict[str, object]]], list[dict[str, object]]]:
@@ -2791,8 +3015,10 @@ def collect_unit_service_callsigns(
     ``SearchRescueService``, ``InformationService``, ...). Each Service links
     to its provider through ``serviceProvider``; its ``call-sign`` supplies the
     call sign/language and every ``radioCommunication`` link is resolved to the
-    referenced channel's frequencies. The resulting list is what AGFS stores as
-    the ``service`` JSON string on ``ATSUnit``.
+    referenced channel's frequencies. Each record also carries the Service's
+    AIXM ``type`` code (``TWR``, ``FIS``, ...), falling back to the concrete
+    Service feature type when the code is absent. The resulting list is what
+    AGFS stores as the ``service`` JSON string on ``ATSUnit``.
 
     Also returns one report contribution per Service feature so the dashboard
     can attribute those values to the concrete Service descendant type.
@@ -2816,6 +3042,7 @@ def collect_unit_service_callsigns(
         details = service_call_sign_details(time_slice)
         if not providers or not details:
             continue
+        type_code = service_type_code(time_slice) or service_type
         frequencies: list[str] = []
         for element in time_slice.iter():
             if local_name(element.tag) != "radioCommunication":
@@ -2829,6 +3056,7 @@ def collect_unit_service_callsigns(
             records = callsigns_by_unit.setdefault(provider, [])
             for detail in details:
                 record: dict[str, object] = {
+                    "type": type_code,
                     "callSign": detail["callSign"],
                     "frequencies": list(frequencies),
                 }
@@ -4524,6 +4752,27 @@ def apply_airspace_unit_reference(
     return column
 
 
+def apply_airspace_services_reference(
+    connection: sqlite3.Connection,
+    table: str,
+    feature_type: str,
+    feature_id: str,
+    values: dict[str, object],
+    airspace_services: dict[str, list[str]] | None,
+) -> str | None:
+    """Copy all associated ATM service identifiers onto an airspace."""
+    if feature_type != "Airspace" or not airspace_services:
+        return None
+    service_ids = airspace_services.get(feature_id)
+    if not service_ids:
+        return None
+    columns = table_columns(connection, table)
+    if "Services" not in columns:
+        return None
+    values["Services"] = json.dumps(service_ids, ensure_ascii=False)
+    return "Services"
+
+
 def import_feature(
     connection: sqlite3.Connection,
     gpkg: Path,
@@ -4534,6 +4783,9 @@ def import_feature(
     geometry_index: AixmGeometryIndex | None = None,
     owner_state=None,
     airspace_units: dict[str, str] | None = None,
+    airspace_services: dict[str, list[str]] | None = None,
+    unit_names: dict[str, str] | None = None,
+    channels: dict[str, list[str]] | None = None,
     unit_service_callsigns: dict[str, list[dict[str, object]]] | None = None,
     apron_element_indicators: dict[str, str] | None = None,
     stand_markings: dict[str, list[dict[str, object]]] | None = None,
@@ -4587,6 +4839,14 @@ def import_feature(
             feature_id,
             values,
             unit_service_callsigns,
+        )
+    if feature_type in AIRSPACE_SERVICE_TYPES:
+        normalize_atm_service_values(
+            feature_type,
+            time_slice,
+            values,
+            unit_names,
+            channels,
         )
     if feature_type == "OrganisationAuthority":
         normalize_organisation_contact(time_slice, values)
@@ -4731,11 +4991,16 @@ def import_feature(
         if report is not None
         else {}
     )
-    airspace_unit_column = apply_airspace_unit_reference(
-        connection, table, feature_type, feature_id, values, airspace_units
+    airspace_services_column = apply_airspace_services_reference(
+        connection,
+        table,
+        feature_type,
+        feature_id,
+        values,
+        airspace_services,
     )
-    if airspace_unit_column:
-        mapping[AIRSPACE_UNIT_SOURCE_PATH] = airspace_unit_column
+    if airspace_services_column:
+        mapping["Services"] = airspace_services_column
     aerodrome_column = apply_aircraft_stand_aerodrome_reference(
         feature_type, values, apron_element_indicators
     )
@@ -5070,13 +5335,23 @@ def main() -> None:
         )
         airspace_units: dict[str, str] = {}
         relationship_services: list[dict[str, object]] = []
+        airspace_services: dict[str, list[str]] = {}
         if relationship_enabled:
             (
-                airspace_units,
+                airspace_services,
                 relationship_services,
-                relationship_links,
                 relationship_warnings,
-            ) = collect_air_traffic_control_services(members, available)
+            ) = collect_airspace_service_associations(members, available)
+            relationship_links: list[dict[str, object]] = []
+            for airspace_id, service_ids in airspace_services.items():
+                for service_id in service_ids:
+                    relationship_links.append(
+                        {
+                            "service": service_id,
+                            "airspace": airspace_id,
+                            "status": "applied",
+                        }
+                    )
             report.record_relationships(relationship_links, relationship_warnings)
         unit_service_callsigns: dict[str, list[dict[str, object]]] = {}
         service_callsign_contributions: list[dict[str, object]] = []
@@ -5091,6 +5366,8 @@ def main() -> None:
             for feature_id in [feature_identifier(feature)]
             if feature_id
         }
+        unit_names = collect_unit_names(members)
+        channels = radio_communication_channels(members)
         callsign_column = (
             "service"
             if "service" in table_columns_by_name.get("ATSUnit", set())
@@ -5274,10 +5551,6 @@ def main() -> None:
                     time.perf_counter() - started,
                 )
             feature_type = local_name(feature.tag)
-            # AirTrafficControlService does not become a row: its link feeds
-            # the airspace ATSUnit reference and is recorded separately.
-            if relationship_enabled and feature_type == "AirTrafficControlService":
-                continue
             table = target_table(feature_type, available, feature)
             if table is None:
                 # Service descendants, linked StandMarking features, and the
@@ -5318,6 +5591,9 @@ def main() -> None:
                 geometry_index,
                 owner_state,
                 airspace_units,
+                airspace_services,
+                unit_names,
+                channels,
                 unit_service_callsigns,
                 apron_element_indicators,
                 stand_markings,
@@ -5475,33 +5751,6 @@ def main() -> None:
             report.record_relationship(
                 str(contribution["type"]), "ApronElement", values, mapping
             )
-        for service in relationship_services:
-            # One mapping report per service/target table keeps "features"
-            # meaning services while still exposing every unmapped AIXM field.
-            service_tables: dict[str, dict[str, object]] = {}
-            for airspace in service["airspaces"]:
-                table = airspace["table"]
-                if table and table not in service_tables:
-                    service_tables[table] = airspace
-            for table, airspace in service_tables.items():
-                unit_column = next(
-                    (
-                        name
-                        for name in ("ATSUnit", "ATSUnitID")
-                        if name in table_columns_by_name.get(table, set())
-                    ),
-                    None,
-                )
-                values: dict[str, object] = {"id": airspace["id"]}
-                if unit_column:
-                    providers = service["providers"]
-                    values[unit_column] = providers[0] if providers else None
-                mapping = air_traffic_control_service_mapping(
-                    connection, table, service["time_slice"]
-                )
-                report.record_relationship(
-                    "AirTrafficControlService", table, values, mapping
-                )
         if total_features == 0 or total_features % 100:
             log_progress(
                 total_features,
