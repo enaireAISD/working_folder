@@ -186,9 +186,12 @@ DEFINED_AGFS_MAPPINGS = {
     "endValidity": "validTime > TimePeriod > endPosition",
     "startEntityLifetime": "featureLifetime > TimePeriod > beginPosition",
     "endEntityLifetime": "featureLifetime > TimePeriod > endPosition",
-    "activation_activity": "activation > activity",
-    "activationNotes": "activation > AirspaceActivation > activity + status",
-    "activationPointOfContact": "activation > AirspaceActivation > user",
+    "activation_activity": (
+        "Airspace > timeSlice > AirspaceTimeSlice"
+        " > activation > AirspaceActivation > activity"
+    ),
+    "activation_notes": "activation > AirspaceActivation > activity + status",
+    "activation_pointOfContact": "activation > AirspaceActivation > user",
     # Airspaces schedule their activation; units schedule their availability
     # (the "worksBy" association of PropertiesWithSchedule).
     "timesheet": {
@@ -198,7 +201,13 @@ DEFINED_AGFS_MAPPINGS = {
     "lightElement_colour": "LightElement > colour",
     "lightElement_type": "LightElement > type",
     # Airspace
-    "locationIndicatorICAO": "timeSlice > AirspaceTimeSlice > designatorICAO",
+    "locationIndicatorICAO": (
+        "Airspace > timeSlice > AirspaceTimeSlice > designatorICAO"
+    ),
+    "classification": (
+        "Airspace > timeSlice > AirspaceTimeSlice"
+        " > class > AirspaceLayerClass > classification"
+    ),
     "lastRevision": "timeSlice > <TimeSlice> > sequenceNumber",
     "upperLimit_value": "AirspaceVolume > upperLimit",
     "upperLimit_uom": "AirspaceVolume > upperLimit > uom",
@@ -223,6 +232,16 @@ DEFINED_AGFS_MAPPINGS = {
             "+ Service > type"
         ),
     },
+    "frequencies": (
+        "Service > timeSlice > *ServiceTimeSlice"
+        " > radioCommunication > RadioCommunicationChannel"
+        " > frequencyTransmission + frequencyReception"
+    ),
+    "unitName": (
+        "Service > timeSlice > *ServiceTimeSlice"
+        " > serviceProvider > Unit > name"
+    ),
+    "serviceType": "AIXM Service feature type",
     # Organisation / vertical structure / marking
     "contact": "contact > ContactInformation",
     "standMarking": STAND_MARKING_SOURCE_PATH,
@@ -415,6 +434,10 @@ def derived_source_path(field: str, paths: list[str], feature_type: str) -> str:
         "startEntityLifetime": "featureLifetime > TimePeriod > beginPosition",
         "endEntityLifetime": "featureLifetime > TimePeriod > endPosition",
         "activation_activity": "activation > activity",
+        "upperLimit_specialHeightValue": "AirspaceVolume > upperLimit",
+        "lowerLimit_specialHeightValue": "AirspaceVolume > lowerLimit",
+        "upperLimit_verticalReference": "AirspaceVolume > upperLimitReference",
+        "lowerLimit_verticalReference": "AirspaceVolume > lowerLimitReference",
         "lightElement_colour": "LightElement > colour",
         "lightElement_type": "LightElement > type",
     }
@@ -675,11 +698,42 @@ def feature_field_mapping(
                 )
             elif field == "service" and feature_type == "Unit":
                 source_path = SERVICE_CALLSIGN_SOURCE
+            elif field == "frequencies" and feature_type in AIRSPACE_SERVICE_TYPES:
+                radio_paths = [
+                    path
+                    for path in paths
+                    if path.endswith(" > radioCommunication")
+                ]
+                source_path = (
+                    f"{radio_paths[0]} + "
+                    "RadioCommunicationChannel > frequencyTransmission "
+                    "+ frequencyReception"
+                    if radio_paths
+                    else (
+                        f"{feature_type} > timeSlice > {feature_type}TimeSlice"
+                        " > radioCommunication > RadioCommunicationChannel"
+                        " > frequencyTransmission + frequencyReception"
+                    )
+                )
+            elif field == "unitName" and feature_type in AIRSPACE_SERVICE_TYPES:
+                source_path = (
+                    f"{feature_type} > timeSlice > {feature_type}TimeSlice"
+                    " > serviceProvider > Unit > name"
+                )
+            elif field == "serviceType" and feature_type in AIRSPACE_SERVICE_TYPES:
+                source_path = f"{feature_type} (AIXM feature type)"
             elif field == "timesheet":
                 if feature_type == "Unit":
                     container = "UnitAvailability"
                     fallback = (
                         "availability > UnitAvailability > timeInterval > Timesheet"
+                    )
+                elif feature_type in AIRSPACE_SERVICE_TYPES:
+                    container = "ServiceOperationalStatus"
+                    fallback = (
+                        f"{feature_type} > timeSlice > {feature_type}TimeSlice"
+                        " > availability > ServiceOperationalStatus"
+                        " > timeInterval > Timesheet"
                     )
                 else:
                     container = "AirspaceActivation"
@@ -692,12 +746,15 @@ def feature_field_mapping(
                     if f" > {container} > timeInterval > Timesheet" in f" > {path}"
                     and " > class > " not in f" > {path} > "
                 ]
-                source_path = (
-                    " > ".join(timesheet_paths[0].split(" > ")[:-1])
-                    if timesheet_paths
-                    else fallback
-                )
-            elif field == "activationNotes":
+                if feature_type in AIRSPACE_SERVICE_TYPES:
+                    source_path = timesheet_paths[0] if timesheet_paths else fallback
+                else:
+                    source_path = (
+                        " > ".join(timesheet_paths[0].split(" > ")[:-1])
+                        if timesheet_paths
+                        else fallback
+                    )
+            elif field == "activation_notes":
                 activation_paths = [
                     path
                     for path in paths
@@ -709,7 +766,22 @@ def feature_field_mapping(
                     if activation_paths
                     else "activation > AirspaceActivation > activity + status"
                 )
-            elif field == "activationPointOfContact":
+            elif field == "activation_activity":
+                activity_paths = [
+                    path
+                    for path in paths
+                    if path.endswith(" > AirspaceActivation > activity")
+                ]
+                source_path = (
+                    activity_paths[0].replace(
+                        " > timeSlice > timeSlice > ",
+                        " > timeSlice > ",
+                    )
+                    if activity_paths
+                    else "Airspace > timeSlice > AirspaceTimeSlice"
+                    " > activation > AirspaceActivation > activity"
+                )
+            elif field == "activation_pointOfContact":
                 user_paths = [
                     path
                     for path in paths
@@ -725,6 +797,24 @@ def feature_field_mapping(
                 source_path = apron_paths[0] if apron_paths else "AircraftStand > apronLocation"
             elif field == "standMarking" and feature_type == "AircraftStand":
                 source_path = STAND_MARKING_SOURCE_PATH
+            elif field == "classification" and feature_type == "Airspace":
+                classification_paths = [
+                    path
+                    for path in paths
+                    if path.endswith(" > AirspaceLayerClass > classification")
+                ]
+                source_path = (
+                    classification_paths[0]
+                    if classification_paths
+                    else "Airspace > timeSlice > AirspaceTimeSlice"
+                    " > class > AirspaceLayerClass > classification"
+                )
+            elif field == "Services" and feature_type == "Airspace":
+                source_path = (
+                    "AirTrafficControlService | SearchRescueService | "
+                    "AirTrafficManagementService | InformationService"
+                    " > timeSlice > *ServiceTimeSlice > clientAirspace"
+                )
             elif (
                 field in {"slopeAngle_value", "slopeAngle_uom"}
                 and feature_type == "VisualGlideSlopeIndicator"
@@ -1821,29 +1911,10 @@ def normalize_atm_service_values(
             ensure_ascii=False,
         )
 
-    parents = {child: parent for parent in element.iter() for child in parent}
-    timesheets: list[dict[str, object]] = []
-    for candidate in element.iter():
-        if local_name(candidate.tag) != "Timesheet":
-            continue
-        item: dict[str, object] = {}
-        for child in candidate:
-            field = TIMESHEET_FIELD_ALIASES.get(
-                local_name(child.tag), local_name(child.tag)
-            )
-            if field not in TIMESHEET_FIELDS:
-                continue
-            value = scalar_text(child)
-            if value is None:
-                continue
-            if field in TIMESHEET_BOOLEAN_FIELDS:
-                boolean = timesheet_boolean(value)
-                if boolean is not None:
-                    item[field] = boolean
-            else:
-                item[field] = value
-        if item:
-            timesheets.append(item)
+    timesheets = collect_timesheets(
+        element,
+        {"ServiceOperationalStatus", "availability"},
+    )
     if timesheets:
         values["timesheet"] = json.dumps(timesheets, ensure_ascii=False)
 
@@ -1885,9 +1956,9 @@ def normalize_activation_values(element: ET.Element, values: dict[str, object]) 
     if activity:
         values["activation_activity"] = activity
     if notes:
-        values["activationNotes"] = " | ".join(dict.fromkeys(notes))
+        values["activation_notes"] = " | ".join(dict.fromkeys(notes))
     if contacts:
-        values["activationPointOfContact"] = " | ".join(unique_references(contacts))
+        values["activation_pointOfContact"] = " | ".join(unique_references(contacts))
     timesheets = collect_activation_timesheets(element)
     if timesheets:
         values["timesheet"] = json.dumps(timesheets, ensure_ascii=False)
@@ -4986,7 +5057,7 @@ def import_feature(
             time_slice,
             values,
             feature_type,
-            path_prefix=f"{feature_type} > timeSlice",
+            path_prefix=feature_type,
         )
         if report is not None
         else {}
