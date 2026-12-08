@@ -16852,8 +16852,9 @@ Editorial note: this license is an instance of the BSD license template as provi
 						</gml:TimePeriod>
 					</aixm:featureLifetime>
 					<aixm:designator>GLN_C_5</aixm:designator>
-					<aixm:type>TWY</aixm:type>
+					<aixm:type>RWY</aixm:type>
 					<aixm:connectedRunwayCentrelinePoint xlink:href="urn:uuid:6769db65-4669-4b7f-b1ad-7c18bc6a126d" />
+					<aixm:connectedTaxiway xlink:href="urn:uuid:5c751c44-d570-4dfc-b5b1-e62fdaf36b5e" />
 					<aixm:extent>
 						<aixm:ElevatedCurve srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID-726eb8a6bc1e">
 							<gml:segments>

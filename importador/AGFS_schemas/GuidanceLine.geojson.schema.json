@@ -21,21 +21,41 @@
                             "usageDirection": { "type": "string", "enum": [ "BACKWARD", "BOTH", "FORWARD" ] },
                             "connectedStand_maximumWingspan": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
                             "TBD_associatedAerodrome_locationIndicatorICAO": { "type": "string" },
-                            "connectedApron": { "type": "string" },
-                            "connectedRunwayCentrelinePoint": { "type": "string" },
-                            "connectedStand":  {
-                                "type": "object",
-                                "description": "The stand.",
-                                "properties": {
-                                    "stand": {
-                                        "x-ogc-role": "reference",
-                                        "x-ogc-collectionId": "AircraftStand",
-                                        "type": "string"
-                                    }
-                                }
+                            "connectedApron":  {
+                                "title": "connected Apron",
+                                "description": "Apron this guidanceLine connect to.",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "Apron",
+                                "type": "string"
                             },
-                            "connectedStandAlternate": { "type": "string" },
-                            "connectedTaxiway": { "type": "string" },
+                            "connectedRunwayCentrelinePoint":  {
+                                "title": "connected RunwayCentrelinePoint",
+                                "description": "RunwayCentrelinePoint this guidanceLine connect to.",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "RunwayCentrelinePoint",
+                                "type": "string"
+                            },
+                            "connectedStand":  {
+                                "title": "connected AircraftStand",
+                                "description": "AircraftStand this guidanceLine connect to.",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "AircraftStand",
+                                "type": "string"
+                            },
+                            "connectedStandAlternate":  {
+                                "title": "connected AircraftStand",
+                                "description": "AircraftStand this guidanceLine connect to.",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "AircraftStand",
+                                "type": "string"
+                            },
+                            "connectedTaxiway":  {
+                                "title": "connected TaxyWay",
+                                "description": "TaxyWay this guidanceLine connect to.",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "TaxyWay",
+                                "type": "string"
+                            },
                             "verticalDatum": { "type": "string", "enum": [ "AHD", "EGM_96", "NAVD88" ] },
                             "designator": { "type": "string" },
                             "elevation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
