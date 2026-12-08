@@ -20,7 +20,6 @@
                             "designator": { "type": "string" },
                             "feasibleAircraft_icaoIdentifier": { "type": "string" },
                             "visualDockingSystem": { "type": "string", "enum": [ "A_VDGS", "AGNIS ", "AGNIS_PAPA", "AGNIS_STOP ", "APIS", "PAPA", "SAFE_DOC", "SAFE_GATE" ]  },
-                            "standMarking": { "type": "string" },
                             "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
                             "elevation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
                             "geoidUndulation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
@@ -28,17 +27,12 @@
                             "type": { "type": "string", "enum": [ "ANG_NI", "ANG_NO", "ISOL", "NI", "PARALLEL", "RMT" ] },
                             "verticalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
                             "verticalDatum": { "type": "string", "enum": [ "AHD", "EGM_96", "NAVD88" ] },
-                            "apronLocation": {
-                                "type": "object",
-                                "description": "The aircraft stand location on an apron element.",
-                                "properties": {
-                                    "location": {
-                                        "title": "ApronLocation",
-                                        "x-ogc-role": "reference",
-                                        "x-ogc-collectionId": "ApronLocation",
-                                        "type": "string"
-                                    }
-                                }
+                            "apronElementLocation": {
+                                "title": "Apron element location",
+                                "description": "Reference to the ApronElement on which the aircraft stand is located.",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "ApronElement",
+                                "type": "string"
                             },
                             "startValidity": { "type": "string", "format": "date-time" },
                             "endValidity": { "type": "string", "format": "date-time" },

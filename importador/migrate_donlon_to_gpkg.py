@@ -73,11 +73,12 @@ AIRSPACE_UNIT_SOURCE_PATH = (
     "AirTrafficControlServiceTimeSlice > serviceProvider"
 )
 
-# AIXM StandMarking links to an AircraftStand through ``markedStand``.  AGFS
-# keeps no StandMarking collection, so the linked feature's identifier and
-# markingICAOStandard are embedded as JSON in AircraftStand.standMarking.
-STAND_MARKING_SOURCE_PATH = (
-    "StandMarking > markedStand + identifier + markingICAOStandard"
+STAND_MARKING_AERODROME_SOURCE_PATH = (
+    "StandMarking > timeSlice > StandMarkingTimeSlice"
+    " > markedStand > AircraftStand > apronLocation"
+    " > ApronElement > associatedApron > Apron"
+    " > associatedAirportHeliport > AirportHeliport"
+    " > locationIndicatorICAO"
 )
 
 # ApronElement points at an AIXM Apron.  AGFS has no Apron collection, so the
@@ -135,6 +136,15 @@ RUNWAY_DIRECTION_LIGHT_SYSTEM_AERODROME_SOURCE_PATH = (
     "usedRunway > Runway > associatedAirportHeliport > AirportHeliport > "
     "locationIndicatorICAO"
 )
+APPROACH_LIGHTING_SERVED_DIRECTION_SOURCE_PATH = (
+    "ApproachLightingSystem > timeSlice > ApproachLightingSystemTimeSlice"
+    " > servedRunwayDirection > RunwayDirection > designator"
+)
+APPROACH_LIGHTING_AERODROME_SOURCE_PATH = (
+    "ApproachLightingSystem > timeSlice > ApproachLightingSystemTimeSlice"
+    " > servedRunwayDirection > RunwayDirection > usedRunway > Runway"
+    " > associatedAirportHeliport > AirportHeliport > locationIndicatorICAO"
+)
 # RunwayDirection links to centreline points by the point's onRunway reference
 # (RunwayCentrelinePoint -> onRunway -> this RunwayDirection) and role.
 RUNWAY_DIRECTION_THRESHOLD_SOURCE_PATH = (
@@ -150,12 +160,19 @@ AERODROME_INDICATOR_PATH = (
     "apronLocation > ApronElement > associatedApron > Apron > "
     "associatedAirportHeliport > AirportHeliport > locationIndicatorICAO"
 )
+APRON_LOCATION_SOURCE_PATH = (
+    "AircraftStand > timeSlice > AircraftStandTimeSlice"
+    " > apronLocation > ApronElement"
+)
 APRON_IDENTIFIER_SOURCE_PATH = "Apron > identifier"
 AIRPORT_INDICATOR_SOURCE_PATH = "AirportHeliport > locationIndicatorICAO"
 APRON_SUPPLY_SERVICE_SOURCE_PATH = (
     "ApronElement > supplyService > AirportSuppliesService "
     "> timeSlice > AirportSuppliesServiceTimeSlice "
     "> fuelSupply > Fuel > category"
+)
+UNIT_NAME_SOURCE_PATH = (
+    "Unit > timeSlice > UnitTimeSlice > name"
 )
 
 STANDARD_AIRSPACE_TYPES = {
@@ -244,7 +261,6 @@ DEFINED_AGFS_MAPPINGS = {
     "serviceType": "AIXM Service feature type",
     # Organisation / vertical structure / marking
     "contact": "contact > ContactInformation",
-    "standMarking": STAND_MARKING_SOURCE_PATH,
     "isMarkingICAOStandard": "markingICAOStandard",
     "associatedApron_identifier": APRON_ELEMENT_APRON_SOURCE_PATH,
     "onRunway_identifier": RUNWAY_CENTRELINE_ONRUNWAY_SOURCE_PATH,
@@ -255,8 +271,14 @@ DEFINED_AGFS_MAPPINGS = {
         "RunwayElement": RUNWAY_ELEMENT_AERODROME_SOURCE_PATH,
         "RunwayCentrelinePoint": RUNWAY_CENTRELINE_AERODROME_SOURCE_PATH,
         "RunwayDirectionLightSystem": RUNWAY_DIRECTION_LIGHT_SYSTEM_AERODROME_SOURCE_PATH,
+        "ApproachLightingSystem": APPROACH_LIGHTING_AERODROME_SOURCE_PATH,
         "RunwayMarking": RUNWAY_MARKING_AERODROME_SOURCE_PATH,
     },
+    "servedRunwayDirection": (
+        "ApproachLightingSystem > timeSlice"
+        " > ApproachLightingSystemTimeSlice > servedRunwayDirection"
+    ),
+    "servedRunwayDirection_designator": APPROACH_LIGHTING_SERVED_DIRECTION_SOURCE_PATH,
     "associatedRunwayDirection": {
         "RunwayDirectionLightSystem": "associatedRunwayDirection",
         "VisualGlideSlopeIndicator": "runwayDirection",
@@ -280,7 +302,7 @@ DEFINED_AGFS_MAPPINGS = {
     "isDockingAvailable": "dockingAvailability",
     "isTowingAvailable": "towingAvailability",
     "fuelSupply_category": APRON_SUPPLY_SERVICE_SOURCE_PATH,
-    "apronLocation_location": "apronLocation",
+    "apronElementLocation": APRON_LOCATION_SOURCE_PATH,
     # Approach lighting / visual glide slope
     "length_value": "length",
     "length_uom": "length > uom",
@@ -792,11 +814,13 @@ def feature_field_mapping(
                     if user_paths
                     else "activation > AirspaceActivation > user"
                 )
-            elif field == "apronLocation_location" and feature_type == "AircraftStand":
+            elif field == "apronElementLocation" and feature_type == "AircraftStand":
                 apron_paths = [path for path in paths if path.endswith(" > apronLocation")]
-                source_path = apron_paths[0] if apron_paths else "AircraftStand > apronLocation"
-            elif field == "standMarking" and feature_type == "AircraftStand":
-                source_path = STAND_MARKING_SOURCE_PATH
+                source_path = (
+                    f"{apron_paths[0]} > ApronElement"
+                    if apron_paths
+                    else APRON_LOCATION_SOURCE_PATH
+                )
             elif field == "classification" and feature_type == "Airspace":
                 classification_paths = [
                     path
@@ -3461,6 +3485,41 @@ def make_geometry(
     return geometry_index.geometry(feature, geometry_type, owner_state)
 
 
+def make_polygon_from_xml_extent(extent: ET.Element) -> Polygon | None:
+    """Parse an AIXM ElevatedSurface posList, including comma-decimal values."""
+    pos_list = next(
+        (
+            candidate
+            for candidate in extent.iter()
+            if local_name(candidate.tag) == "posList"
+        ),
+        None,
+    )
+    text = scalar_text(pos_list) if pos_list is not None else None
+    if not text:
+        return None
+    values = text.replace(",", ".").split()
+    if len(values) < 6 or len(values) % 2:
+        return None
+    try:
+        coordinates = [
+            (float(values[index + 1]), float(values[index]))
+            for index in range(0, len(values), 2)
+        ]
+    except ValueError:
+        return None
+    if len(coordinates) < 3:
+        return None
+    if coordinates[0] != coordinates[-1]:
+        coordinates.append(coordinates[0])
+    polygon = Polygon(coordinates)
+    if polygon.is_empty:
+        return None
+    if not polygon.is_valid:
+        polygon = make_valid(polygon)
+    return polygon
+
+
 def quote_identifier(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
@@ -4433,6 +4492,111 @@ def collect_runway_direction_runways(
     return direction_runways
 
 
+def collect_approach_lighting_references(
+    members: list[ET.Element],
+    airport_indicators: dict[str, str],
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Resolve served RunwayDirection designators and aerodromes."""
+    direction_designators: dict[str, str] = {}
+    direction_runways: dict[str, str] = {}
+
+    for feature in members:
+        if local_name(feature.tag) != "RunwayDirection":
+            continue
+        direction_id = reference_value(feature_identifier(feature) or "")
+        if not direction_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        designator = next(
+            (
+                scalar_text(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "designator"
+            ),
+            None,
+        )
+        if designator:
+            direction_designators[direction_id] = designator
+        runway_id = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "usedRunway"
+            ),
+            None,
+        )
+        if runway_id:
+            direction_runways[direction_id] = runway_id
+
+    runway_airports = collect_runway_airports(members)
+    served_designators: dict[str, str] = {}
+    served_indicators: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "ApproachLightingSystem":
+            continue
+        approach_id = reference_value(feature_identifier(feature) or "")
+        if not approach_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        direction_id = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "servedRunwayDirection"
+            ),
+            None,
+        )
+        if not direction_id:
+            continue
+        direction_id = reference_value(direction_id)
+        designator = direction_designators.get(direction_id)
+        if designator:
+            served_designators[approach_id] = designator
+        runway_id = direction_runways.get(direction_id)
+        airport_id = runway_airports.get(reference_value(runway_id or ""))
+        indicator = airport_indicators.get(reference_value(airport_id or ""))
+        if indicator:
+            served_indicators[approach_id] = indicator
+
+    return served_designators, served_indicators
+
+
+def apply_approach_lighting_references(
+    connection: sqlite3.Connection,
+    table: str,
+    feature_type: str,
+    feature_id: str,
+    values: dict[str, object],
+    served_direction_designators: dict[str, str] | None,
+    served_aerodrome_indicators: dict[str, str] | None,
+) -> tuple[str | None, str | None]:
+    """Populate ApproachLightingSystem runway-direction and aerodrome fields."""
+    if feature_type != "ApproachLightingSystem":
+        return None, None
+    columns = table_columns(connection, table)
+    designator_column = None
+    aerodrome_column = None
+    approach_id = reference_value(feature_id)
+
+    designator = (served_direction_designators or {}).get(approach_id)
+    if designator and "servedRunwayDirection_designator" in columns:
+        values["servedRunwayDirection_designator"] = designator
+        designator_column = "servedRunwayDirection_designator"
+
+    indicator = (served_aerodrome_indicators or {}).get(approach_id)
+    if indicator and "associatedAerodrome_locationIndicatorICAO" in columns:
+        values["associatedAerodrome_locationIndicatorICAO"] = indicator
+        aerodrome_column = "associatedAerodrome_locationIndicatorICAO"
+
+    return designator_column, aerodrome_column
+
+
 def collect_runway_centreline_aerodrome_indicators(
     members: list[ET.Element],
     airport_indicators: dict[str, str],
@@ -4718,15 +4882,78 @@ def apply_apron_element_supply_service(
     return column
 
 
+def collect_stand_marking_contexts(
+    members: list[ET.Element],
+    apron_element_indicators: dict[str, str],
+) -> dict[str, dict[str, str]]:
+    """Resolve stand designators and aerodromes for StandMarking features."""
+    stand_contexts: dict[str, dict[str, str]] = {}
+    stand_details: dict[str, dict[str, str]] = {}
+    for feature in members:
+        if local_name(feature.tag) != "AircraftStand":
+            continue
+        stand_id = feature_identifier(feature)
+        if not stand_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        designator = next(
+            (
+                scalar_text(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "designator"
+            ),
+            None,
+        )
+        apron_id = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "apronLocation"
+            ),
+            None,
+        )
+        context: dict[str, str] = {}
+        if designator:
+            context["designator"] = designator
+        if apron_id:
+            indicator = apron_element_indicators.get(reference_value(apron_id))
+            if indicator:
+                context["associatedAerodrome_locationIndicatorICAO"] = indicator
+        stand_details[stand_id] = context
+
+    for feature in members:
+        if local_name(feature.tag) != "StandMarking":
+            continue
+        marking_id = feature_identifier(feature)
+        if not marking_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        marked_stands = unique_references(
+            element_reference(element)
+            for element in time_slice.iter()
+            if local_name(element.tag) == "markedStand"
+        )
+        for stand_id in marked_stands:
+            context = stand_details.get(reference_value(stand_id))
+            if context:
+                stand_contexts[marking_id] = dict(context)
+                break
+    return stand_contexts
+
+
 def collect_stand_markings(
     members: list[ET.Element],
 ) -> tuple[dict[str, list[dict[str, object]]], list[dict[str, object]]]:
     """Index StandMarking features by the stand they mark via ``markedStand``.
 
-    AGFS has no StandMarking collection, so each linked feature is embedded in
-    ``AircraftStand.standMarking`` as a JSON array of identifier/markingICAOStandard
-    records.  The AIXM YES/NO value is preserved verbatim.  Contributions are
-    returned as well so the report can attribute those values to StandMarking.
+    Legacy embed collector retained for backwards-compatible relationship
+    indexing. StandMarking is imported as a standalone AGFS collection.
     """
     markings_by_stand: dict[str, list[dict[str, object]]] = {}
     contributions: list[dict[str, object]] = []
@@ -4767,7 +4994,6 @@ def collect_stand_markings(
                 "type": "StandMarking",
                 "id": marking_id,
                 "stands": stands,
-                "source": STAND_MARKING_SOURCE_PATH,
                 "records": [dict(record)],
             }
         )
@@ -4860,6 +5086,7 @@ def import_feature(
     unit_service_callsigns: dict[str, list[dict[str, object]]] | None = None,
     apron_element_indicators: dict[str, str] | None = None,
     stand_markings: dict[str, list[dict[str, object]]] | None = None,
+    stand_marking_contexts: dict[str, dict[str, str]] | None = None,
     apron_supply_services: dict[str, str] | None = None,
     airport_indicators: dict[str, str] | None = None,
     runway_centreline_indicators: dict[str, str] | None = None,
@@ -4867,6 +5094,8 @@ def import_feature(
     runway_direction_points: dict[str, dict[str, str]] | None = None,
     runway_direction_runways: dict[str, str] | None = None,
     runway_direction_light_system_indicators: dict[str, str] | None = None,
+    approach_direction_designators: dict[str, str] | None = None,
+    approach_aerodrome_indicators: dict[str, str] | None = None,
     runway_element_indicators: dict[str, str] | None = None,
     runway_marking_designators: dict[str, str] | None = None,
     runway_marking_indicators: dict[str, str] | None = None,
@@ -4927,14 +5156,33 @@ def import_feature(
         normalize_guidance_line_marking_values(time_slice, values)
     if feature_type == "RunwayMarking":
         normalize_runway_marking_values(time_slice, values)
-    stand_marking_column = None
+    if feature_type == "StandMarking":
+        context = (stand_marking_contexts or {}).get(feature_id, {})
+        if context.get("designator"):
+            values["designator"] = context["designator"]
+        if context.get("associatedAerodrome_locationIndicatorICAO"):
+            values["associatedAerodrome_locationIndicatorICAO"] = context[
+                "associatedAerodrome_locationIndicatorICAO"
+            ]
+        for marking_element in time_slice.iter():
+            if local_name(marking_element.tag) != "MarkingElement":
+                continue
+            for child in marking_element:
+                name = local_name(child.tag)
+                if name in {"colour", "style"}:
+                    value = scalar_text(child)
+                    if value:
+                        values[name] = value
     if feature_type == "AircraftStand":
+        has_position = any(
+            local_name(candidate.tag) == "ElevatedPoint"
+            for candidate in time_slice.iter()
+        )
+        if not has_position:
+            return None
         apron_location = values.get("apronLocation")
         if apron_location is not None:
-            values["apronLocation_location"] = apron_location
-        stand_marking_column = apply_aircraft_stand_markings(
-            connection, table, feature_type, feature_id, values, stand_markings
-        )
+            values["apronElementLocation"] = apron_location
     apron_element_apron_column = apply_apron_element_apron_reference(
         connection, table, feature_type, values
     )
@@ -5020,8 +5268,21 @@ def import_feature(
         values,
         runway_direction_points,
     )
+    approach_direction_column = None
+    approach_aerodrome_column = None
     if feature_type == "ApproachLightingSystem":
         normalize_approach_lighting_system_values(time_slice, values)
+        approach_direction_column, approach_aerodrome_column = (
+            apply_approach_lighting_references(
+                connection,
+                table,
+                feature_type,
+                feature_id,
+                values,
+                approach_direction_designators,
+                approach_aerodrome_indicators,
+            )
+        )
     if feature_type == "VisualGlideSlopeIndicator":
         normalize_visual_glide_slope_indicator_values(time_slice, values)
     if feature_type == "Runway":
@@ -5199,10 +5460,43 @@ def import_feature(
             ]:
                 del mapping[source]
             mapping[RUNWAY_CENTRELINE_ONRUNWAY_SOURCE_PATH] = on_runway_column
+    if approach_direction_column:
+        for source in [
+            source
+            for source, destination in mapping.items()
+            if destination == approach_direction_column
+        ]:
+            del mapping[source]
+        mapping[APPROACH_LIGHTING_SERVED_DIRECTION_SOURCE_PATH] = (
+            approach_direction_column
+        )
+    if approach_aerodrome_column:
+        mapping[APPROACH_LIGHTING_AERODROME_SOURCE_PATH] = (
+            approach_aerodrome_column
+        )
     if apron_supply_service_column:
         mapping[APRON_SUPPLY_SERVICE_SOURCE_PATH] = apron_supply_service_column
-    if stand_marking_column:
-        mapping[STAND_MARKING_SOURCE_PATH] = stand_marking_column
+    if feature_type == "StandMarking":
+        inner_slice = next(
+            (
+                child
+                for child in time_slice
+                if local_name(child.tag).endswith("TimeSlice")
+            ),
+            time_slice,
+        )
+        base = f"StandMarking > timeSlice > {local_name(inner_slice.tag)}"
+        mapping.update(
+            {
+                f"{base} > element > MarkingElement > colour": "colour",
+                f"{base} > element > MarkingElement > style": "style",
+                f"{base} > markedStand": "designator",
+            }
+        )
+        if "associatedAerodrome_locationIndicatorICAO" in table_columns(connection, table):
+            mapping[STAND_MARKING_AERODROME_SOURCE_PATH] = (
+                "associatedAerodrome_locationIndicatorICAO"
+            )
     if feature_type == "VerticalStructure":
         columns = table_columns(connection, table)
         if "identifier" in columns:
@@ -5221,6 +5515,102 @@ def import_feature(
     write_row(connection, gpkg, table, values, geometry, geometries)
     if report is not None:
         report.record_feature(feature_type, table, feature_id, values, mapping, geometry)
+    if feature_type == "AircraftStand" and "AircraftStandExtent" in available:
+        extent = next(
+            (
+                candidate
+                for candidate in time_slice.iter()
+                if local_name(candidate.tag) == "ElevatedSurface"
+                and any(
+                    local_name(parent.tag) == "extent"
+                    for parent in time_slice.iter()
+                    for child in parent
+                    if child is candidate
+                )
+            ),
+            None,
+        )
+        if extent is None:
+            extent = next(
+                (
+                    candidate
+                    for candidate in time_slice.iter()
+                    if local_name(candidate.tag) == "ElevatedSurface"
+                ),
+                None,
+            )
+        if extent is not None:
+            extent_gml_id = extent.attrib.get(f"{{{GML}}}id")
+            extent_id = reference_value(extent_gml_id) if extent_gml_id else f"{feature_id}-extent"
+            extent_values: dict[str, object] = {"id": extent_id}
+            normalize_nested_object_temporal_values(time_slice, extent_values)
+            designator = values.get("designator")
+            if designator is not None:
+                extent_values["designator"] = designator
+            apron_location = values.get("apronElementLocation")
+            if apron_location is not None:
+                indicator = (
+                    apron_element_indicators.get(str(apron_location))
+                    if apron_element_indicators
+                    else None
+                )
+                if indicator:
+                    extent_values["associatedAerodrome_locationIndicatorICAO"] = indicator
+            extent_geometry = make_geometry(
+                extent,
+                geometries["AircraftStandExtent"][1],
+                geometry_index,
+                owner_state,
+            )
+            if extent_geometry is None:
+                extent_geometry = make_polygon_from_xml_extent(extent)
+            if extent_geometry is not None:
+                write_row(
+                    connection,
+                    gpkg,
+                    "AircraftStandExtent",
+                    extent_values,
+                    extent_geometry,
+                    geometries,
+                )
+                inner_slice = next(
+                    (
+                        child
+                        for child in time_slice
+                        if local_name(child.tag).endswith("TimeSlice")
+                    ),
+                    time_slice,
+                )
+                inner_slice_name = local_name(inner_slice.tag)
+                base = f"AircraftStand > timeSlice > {inner_slice_name}"
+                extent_mapping: dict[str, str | None] = {
+                    f"{base} > extent > ElevatedSurface (gml:id)": "id",
+                    f"{base} > extent > ElevatedSurface": "geom",
+                    f"{base} > designator": "designator",
+                    f"{base} > validTime > TimePeriod > beginPosition":
+                        "startValidity",
+                    f"{base} > validTime > TimePeriod > endPosition":
+                        "endValidity",
+                    f"{base} > featureLifetime > TimePeriod > beginPosition":
+                        "startEntityLifetime",
+                    f"{base} > featureLifetime > TimePeriod > endPosition":
+                        "endEntityLifetime",
+                    f"{base} > interpretation": "interpretation",
+                    f"{base} > sequenceNumber": "lastRevision",
+                }
+                if "associatedAerodrome_locationIndicatorICAO" in extent_values:
+                    extent_mapping[AERODROME_INDICATOR_PATH] = (
+                        "associatedAerodrome_locationIndicatorICAO"
+                    )
+                if report is not None:
+                    report.record_feature(
+                        "AircraftStand",
+                        "AircraftStandExtent",
+                        extent_id,
+                        extent_values,
+                        extent_mapping,
+                        extent_geometry,
+                    )
     return table
 
 
@@ -5404,6 +5794,37 @@ def main() -> None:
         relationship_enabled = any(
             table in available for table in ("ATSAirspace", "SpecialActivityAirspace")
         )
+        unit_names = collect_unit_names(members)
+        for feature in members:
+            service_type = local_name(feature.tag)
+            if service_type not in AIRSPACE_SERVICE_TYPES:
+                continue
+            service_id = feature_identifier(feature)
+            if not service_id:
+                continue
+            time_slice = next(
+                (
+                    child
+                    for child in feature
+                    if local_name(child.tag) == "timeSlice"
+                ),
+                feature,
+            )
+            provider_ids = unique_references(
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "serviceProvider"
+            )
+            for provider_id in provider_ids:
+                unit_name = unit_names.get(provider_id)
+                if not unit_name:
+                    continue
+                report.record_relationship(
+                    "Unit",
+                    "ATMService",
+                    {"id": service_id, "unitName": unit_name},
+                    {UNIT_NAME_SOURCE_PATH: "unitName"},
+                )
         airspace_units: dict[str, str] = {}
         relationship_services: list[dict[str, object]] = []
         airspace_services: dict[str, list[str]] = {}
@@ -5437,7 +5858,6 @@ def main() -> None:
             for feature_id in [feature_identifier(feature)]
             if feature_id
         }
-        unit_names = collect_unit_names(members)
         channels = radio_communication_channels(members)
         callsign_column = (
             "service"
@@ -5467,11 +5887,26 @@ def main() -> None:
             "RunwayMarking",
         } & available:
             airport_indicators = collect_airport_indicators(members)
+        approach_direction_designators: dict[str, str] = {}
+        approach_aerodrome_indicators: dict[str, str] = {}
+        if "ApproachLightingSystem" in available:
+            (
+                approach_direction_designators,
+                approach_aerodrome_indicators,
+            ) = collect_approach_lighting_references(
+                members,
+                airport_indicators,
+            )
         if {"AircraftStand", "ApronElement"} & available:
             (
                 apron_element_indicators,
                 apron_relationship_contributions,
             ) = collect_apron_references(members, airport_indicators)
+        stand_marking_contexts = (
+            collect_stand_marking_contexts(members, apron_element_indicators)
+            if "StandMarking" in available
+            else {}
+        )
         apron_element_columns = table_columns_by_name.get("ApronElement", set())
         reported_apron_relationships = [
             contribution
@@ -5668,6 +6103,7 @@ def main() -> None:
                 unit_service_callsigns,
                 apron_element_indicators,
                 stand_markings,
+                stand_marking_contexts,
                 apron_supply_services,
                 airport_indicators,
                 runway_centreline_indicators,
@@ -5675,6 +6111,8 @@ def main() -> None:
                 runway_direction_points,
                 runway_direction_runways,
                 runway_direction_light_system_indicators,
+                approach_direction_designators,
+                approach_aerodrome_indicators,
                 runway_element_indicators,
                 runway_marking_designators,
                 runway_marking_indicators,

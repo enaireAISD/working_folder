@@ -45,7 +45,14 @@
                             "surfaceProperties_evaluationMethodPCN": { "type": "string", "enum": [ "ACFT", "TECH" ] },
                             "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
                             "operationalStatus": { "type": "string", "enum": [ "CLOSED", "LIMITED", "NORMAL" ] },
-                            "associatedApron_identifier": { "type": "string" }
+                            "associatedApron_identifier": { "type": "string" },
+                            "associatedApron": {
+                                "title": "Apron element location",
+                                "description": "Reference to the Apron of wich on which the ApronElement is located.",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "Apron",
+                                "type": "string"
+                            }
                         }
                     }                    
                 }

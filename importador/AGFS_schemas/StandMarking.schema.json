@@ -1,0 +1,37 @@
+{
+    "$id": "https://localhost:8080/agfs/schemas/1.0/StandMarking",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "StandMarking FeatureCollection",
+    "description": "A symbol or group of symbols displayed on the surface of the runway in order to convey aeronautical information.",
+    "type": "object",
+    "allOf": [ { "$ref": "https://geojson.org/schema/FeatureCollection.json" } ],
+    "properties": {
+        "features": {
+            "type": "array",
+            "items": {
+                "allOf": [ { "$ref": "https://geojson.org/schema/Feature.json" } ],
+                "title": "StandMarking Feature",
+                "properties": {
+                    "id": { "type": "string", "description": "Globally unique identifier of the feature. This identifier SHALL be used as target of cross-collection references." },
+                   	"geometry": { "type": "object", "properties": { "type": { "const": "Polygon" } } },
+                    "properties": {
+                        "type": "object",
+                        "properties": {
+                            "designator": { "type": "string" },
+                            "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
+                            "colour": { "type": "string" },
+                            "style": { "type": "string" },
+                            "startValidity": { "type": "string", "format": "date-time" },
+                            "endValidity": { "type": "string", "format": "date-time" },
+                            "startEntityLifetime": { "type": "string", "format": "date-time" },
+                            "endEntityLifetime": { "type": "string", "format": "date-time" },
+                            "interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
+                            "lastRevision": { "type": "string", "format": "date-time" },
+                            "source": { "type": "string" }                                 
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

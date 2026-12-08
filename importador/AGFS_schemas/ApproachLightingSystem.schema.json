@@ -27,7 +27,16 @@
                             "endEntityLifetime": { "type": "string", "format": "date-time" },
                             "interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
                             "lastRevision": { "type": "string", "format": "date-time" },
-                            "source": { "type": "string" }                            
+                            "source": { "type": "string" } ,
+                            "servedRunwayDirection": {
+                                "title": "Served RunwayDirection",
+                                "description": "RunwayDirection lit by the ApproachLightingSystem..",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "RunwayDirection",
+                                "type": "string"
+                            }, 
+                            "servedRunwayDirection_designator" : { "type": "string" },  
+                             "associatedAerodrome_locationIndicatorICAO": { "type": "string" }                     
                         }
                     }
                 }
