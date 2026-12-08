@@ -4464,6 +4464,319 @@ def apply_runway_direction_centreline_references(
     return applied
 
 
+def record_cross_feature_provenance(
+    report: MigrationReport,
+    members: list[ET.Element],
+    airport_indicators: dict[str, str],
+    apron_element_indicators: dict[str, str],
+    approach_direction_designators: dict[str, str],
+    approach_aerodrome_indicators: dict[str, str],
+    runway_centreline_indicators: dict[str, str],
+    runway_direction_light_system_indicators: dict[str, str],
+    runway_element_indicators: dict[str, str],
+    runway_marking_designators: dict[str, str],
+    runway_marking_indicators: dict[str, str],
+    runway_direction_runways: dict[str, str],
+    runway_designators: dict[str, str],
+) -> None:
+    """Record linked AIXM sources that supply derived AGFS attributes."""
+
+    for feature in members:
+        feature_type = local_name(feature.tag)
+        feature_id = reference_value(feature_identifier(feature) or "")
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+
+        if feature_type == "AircraftStand":
+            apron_id = next(
+                (
+                    element_reference(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == "apronLocation"
+                ),
+                None,
+            )
+            if apron_id:
+                apron_id = reference_value(apron_id)
+                indicator = apron_element_indicators.get(apron_id)
+                if indicator:
+                    airport_id = next(
+                        (
+                            candidate
+                            for candidate, candidate_indicator in airport_indicators.items()
+                            if candidate_indicator == indicator
+                        ),
+                        None,
+                    )
+                    if airport_id:
+                        report.record_relationship(
+                            "AirportHeliport",
+                            "AircraftStand",
+                            {
+                                "id": feature_id,
+                                "associatedAerodrome_locationIndicatorICAO": indicator,
+                            },
+                            {
+                                AERODROME_INDICATOR_PATH:
+                                "associatedAerodrome_locationIndicatorICAO"
+                            },
+                        )
+                report.record_relationship(
+                    "ApronElement",
+                    "AircraftStand",
+                    {"id": feature_id, "apronElementLocation": apron_id},
+                    {APRON_LOCATION_SOURCE_PATH: "apronElementLocation"},
+                )
+
+        elif feature_type == "ApproachLightingSystem":
+            designator = approach_direction_designators.get(feature_id)
+            if designator:
+                report.record_relationship(
+                    "RunwayDirection",
+                    "ApproachLightingSystem",
+                    {
+                        "id": feature_id,
+                        "servedRunwayDirection_designator": designator,
+                    },
+                    {
+                        APPROACH_LIGHTING_SERVED_DIRECTION_SOURCE_PATH:
+                        "servedRunwayDirection_designator"
+                    },
+                )
+            indicator = approach_aerodrome_indicators.get(feature_id)
+            if indicator:
+                report.record_relationship(
+                    "AirportHeliport",
+                    "ApproachLightingSystem",
+                    {
+                        "id": feature_id,
+                        "associatedAerodrome_locationIndicatorICAO": indicator,
+                    },
+                    {
+                        APPROACH_LIGHTING_AERODROME_SOURCE_PATH:
+                        "associatedAerodrome_locationIndicatorICAO"
+                    },
+                )
+
+        elif feature_type == "RunwayCentrelinePoint":
+            indicator = runway_centreline_indicators.get(feature_id)
+            if indicator:
+                report.record_relationship(
+                    "AirportHeliport",
+                    "RunwayCentrelinePoint",
+                    {
+                        "id": feature_id,
+                        "associatedAerodrome_locationIndicatorICAO": indicator,
+                    },
+                    {
+                        RUNWAY_CENTRELINE_AERODROME_SOURCE_PATH:
+                        "associatedAerodrome_locationIndicatorICAO"
+                    },
+                )
+            direction_id = next(
+                (
+                    element_reference(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) in {"onRunway", "isLocatedOn"}
+                ),
+                None,
+            )
+            role = next(
+                (
+                    scalar_text(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == "role"
+                ),
+                None,
+            )
+            if direction_id and role:
+                destination = {
+                    "THR": "threshold",
+                    "DISTHR": "threshold",
+                    "END": "runwayEnd",
+                    "START_RUN": "departureEndOfRunway",
+                }.get(role)
+                if destination:
+                    report.record_relationship(
+                        "RunwayCentrelinePoint",
+                        "RunwayDirection",
+                        {
+                            "id": reference_value(direction_id),
+                            destination: feature_id,
+                        },
+                        {
+                            RUNWAY_CENTRELINE_ONRUNWAY_SOURCE_PATH:
+                            destination
+                        },
+                    )
+
+        elif feature_type == "RunwayDirectionLightSystem":
+            indicator = runway_direction_light_system_indicators.get(feature_id)
+            if indicator:
+                report.record_relationship(
+                    "AirportHeliport",
+                    "RunwayDirectionLightSystem",
+                    {
+                        "id": feature_id,
+                        "associatedAerodrome_locationIndicatorICAO": indicator,
+                    },
+                    {
+                        RUNWAY_DIRECTION_LIGHT_SYSTEM_AERODROME_SOURCE_PATH:
+                        "associatedAerodrome_locationIndicatorICAO"
+                    },
+                )
+            direction_id = next(
+                (
+                    element_reference(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == "associatedRunwayDirection"
+                ),
+                None,
+            )
+            if direction_id:
+                report.record_relationship(
+                    "RunwayDirection",
+                    "RunwayDirectionLightSystem",
+                    {
+                        "id": feature_id,
+                        "associatedRunwayDirection": reference_value(direction_id),
+                    },
+                    {"associatedRunwayDirection": "associatedRunwayDirection"},
+                )
+
+        elif feature_type == "VisualGlideSlopeIndicator":
+            direction_id = next(
+                (
+                    element_reference(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == "runwayDirection"
+                ),
+                None,
+            )
+            if direction_id:
+                report.record_relationship(
+                    "RunwayDirection",
+                    "VisualGlideSlopeIndicator",
+                    {
+                        "id": feature_id,
+                        "associatedRunwayDirection": reference_value(direction_id),
+                    },
+                    {"runwayDirection": "associatedRunwayDirection"},
+                )
+
+        elif feature_type == "RunwayDirection":
+            runway_id = next(
+                (
+                    element_reference(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == "usedRunway"
+                ),
+                None,
+            )
+            if runway_id:
+                designator = runway_designators.get(reference_value(runway_id))
+                if designator:
+                    report.record_relationship(
+                        "Runway",
+                        "RunwayDirection",
+                        {
+                            "id": feature_id,
+                            "usedRunway_designator": designator,
+                        },
+                        {
+                            RUNWAY_DIRECTION_USEDRUNWAY_DESIGNATOR_SOURCE_PATH:
+                            "usedRunway_designator"
+                        },
+                    )
+
+        elif feature_type == "RunwayElement":
+            indicator = runway_element_indicators.get(feature_id)
+            if indicator:
+                report.record_relationship(
+                    "AirportHeliport",
+                    "RunwayElement",
+                    {
+                        "id": feature_id,
+                        "associatedAerodrome_locationIndicatorICAO": indicator,
+                    },
+                    {
+                        RUNWAY_ELEMENT_AERODROME_SOURCE_PATH:
+                        "associatedAerodrome_locationIndicatorICAO"
+                    },
+                )
+            runway_id = next(
+                (
+                    element_reference(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == "associatedRunway"
+                ),
+                None,
+            )
+            if runway_id:
+                report.record_relationship(
+                    "Runway",
+                    "RunwayElement",
+                    {
+                        "id": feature_id,
+                        "associatedRunway": reference_value(runway_id),
+                    },
+                    {"associatedRunway": "associatedRunway"},
+                )
+
+        elif feature_type == "RunwayMarking":
+            designator = runway_marking_designators.get(feature_id)
+            if designator:
+                report.record_relationship(
+                    "Runway",
+                    "RunwayMarking",
+                    {
+                        "id": feature_id,
+                        "markedRunway_designator": designator,
+                    },
+                    {
+                        RUNWAY_MARKING_DESIGNATOR_SOURCE_PATH:
+                        "markedRunway_designator"
+                    },
+                )
+            indicator = runway_marking_indicators.get(feature_id)
+            if indicator:
+                report.record_relationship(
+                    "AirportHeliport",
+                    "RunwayMarking",
+                    {
+                        "id": feature_id,
+                        "associatedAerodrome_locationIndicatorICAO": indicator,
+                    },
+                    {
+                        RUNWAY_MARKING_AERODROME_SOURCE_PATH:
+                        "associatedAerodrome_locationIndicatorICAO"
+                    },
+                )
+            runway_id = next(
+                (
+                    element_reference(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == "markedRunway"
+                ),
+                None,
+            )
+            if runway_id:
+                report.record_relationship(
+                    "Runway",
+                    "RunwayMarking",
+                    {
+                        "id": feature_id,
+                        "markedRunway_designator":
+                        runway_marking_designators.get(feature_id),
+                    },
+                    {"markedRunway": "markedRunway_designator"},
+                )
+
+
 def collect_runway_direction_runways(
     members: list[ET.Element],
 ) -> dict[str, str]:
@@ -6046,6 +6359,21 @@ def main() -> None:
         reported_stand_marking_ids = {
             str(contribution["id"]) for contribution in reported_stand_markings
         }
+        record_cross_feature_provenance(
+            report,
+            members,
+            airport_indicators,
+            apron_element_indicators,
+            approach_direction_designators,
+            approach_aerodrome_indicators,
+            runway_centreline_indicators,
+            runway_direction_light_system_indicators,
+            runway_element_indicators,
+            runway_marking_designators,
+            runway_marking_indicators,
+            runway_direction_runways,
+            runway_designators,
+        )
         print(f"Processing {total_features} AIXM features...", flush=True)
         for position, feature in enumerate(members, start=1):
             completed = position - 1
