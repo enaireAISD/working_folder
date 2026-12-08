@@ -18,7 +18,6 @@
                         "type": "object",
                         "properties": {
                             "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
-                            "distanceFromThreshold": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } } },
                             "length": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } } },
                             "width": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } } },
                             "startValidity": { "type": "string", "format": "date-time" },
@@ -27,7 +26,14 @@
                             "endEntityLifetime": { "type": "string", "format": "date-time" },
                             "interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
                             "lastRevision": { "type": "string", "format": "date-time" },
-                            "source": { "type": "string" }
+                            "source": { "type": "string" },
+                            "inUsedOnRunwayDirection": {
+                                "title": "Served RunwayDirection",
+                                "description": "RunwayDirection serverd by the ArrestingGear.",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "RunwayDirection",
+                                "type": "string"
+                            }
                         }
                     }
                 }

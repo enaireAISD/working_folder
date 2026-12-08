@@ -17,10 +17,7 @@
                     "properties": {
                         "type": "object",
                         "properties": {
-                            "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
-                            "distanceFromThreshold": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } } },                          
-                            "length": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } } },                          
-                            "width": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } } },
+                            "associatedAerodrome_locationIndicatorICAO": { "type": "string" },                      
                             "startValidity": { "type": "string", "format": "date-time" },
                             "endValidity": { "type": "string", "format": "date-time" },
                             "startEntityLifetime": { "type": "string", "format": "date-time" },
@@ -28,7 +25,14 @@
                             "lastRevision": { "type": "string", "format": "date-time" },
                             "interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
                             "lifecycleStageStatus": { "type": "string" },
-                            "source": { "type": "string" }
+                            "source": { "type": "string" },
+                            "inUsedOnRunwayDirection": {
+                                "title": "Served RunwayDirection",
+                                "description": "RunwayDirection serverd by the ArrestingGear.",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "RunwayDirection",
+                                "type": "string"
+                            } 
                         }
                     }
                 }

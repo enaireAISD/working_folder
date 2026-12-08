@@ -197,6 +197,7 @@ SPECIAL_ACTIVITY_AIRSPACE_TYPES = {"ADIZ", "P", "D", "MTR", "R", "TRA", "TSA"}
 DEFINED_AGFS_MAPPINGS = {
     # Identity / generic references
     "id": "<Feature> > identifier",
+    "lifecycleStageStatus": "ArrestingGear > timeSlice > ArrestingGearTimeSlice > status",
     "identifier": "VerticalStructure > identifier",
     "isPartOf_obstacle": "VerticalStructure > identifier",
     "startValidity": "validTime > TimePeriod > beginPosition",
@@ -3908,6 +3909,17 @@ def target_table(
     available: set[str],
     feature: ET.Element | None = None,
 ) -> str | None:
+    if feature_type == "ArrestingGear":
+        if feature is not None:
+            for candidate in feature.iter():
+                name = local_name(candidate.tag)
+                if name == "ElevatedSurface":
+                    table = "ArrestingGearPolygon"
+                    return table if table in available else None
+                if name == "ElevatedCurve":
+                    table = "ArrestingGearLineString"
+                    return table if table in available else None
+        return None
     if feature_type == "Airspace":
         type_code = airspace_type_code(feature) if feature is not None else None
         # AIXM local types use "OTHER:<local type>" (e.g. OTHER:MOA). They are
@@ -4478,6 +4490,8 @@ def record_cross_feature_provenance(
     runway_marking_indicators: dict[str, str],
     runway_direction_runways: dict[str, str],
     runway_designators: dict[str, str],
+    arresting_direction_runways: dict[str, str],
+    runway_airports: dict[str, str],
 ) -> None:
     """Record linked AIXM sources that supply derived AGFS attributes."""
 
@@ -4491,7 +4505,62 @@ def record_cross_feature_provenance(
             feature,
         )
 
-        if feature_type == "AircraftStand":
+        if feature_type == "ArrestingGear":
+            direction_id = next(
+                (
+                    element_reference(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) in {"isUsedOn", "runwayDirection"}
+                ),
+                None,
+            )
+            agfs_table = (
+                "ArrestingGearPolygon"
+                if any(
+                    local_name(candidate.tag) == "ElevatedSurface"
+                    for candidate in feature.iter()
+                )
+                else "ArrestingGearLineString"
+            )
+            if direction_id:
+                direction_id = reference_value(direction_id)
+                report.record_relationship(
+                    "RunwayDirection",
+                    agfs_table,
+                    {
+                        "id": feature_id,
+                        "inUsedOnRunwayDirection": direction_id,
+                    },
+                    {
+                        "ArrestingGear > timeSlice"
+                        " > ArrestingGearTimeSlice > runwayDirection":
+                        "inUsedOnRunwayDirection"
+                    },
+                )
+                runway_id = arresting_direction_runways.get(direction_id)
+                runway_id = reference_value(runway_id or "")
+                if runway_id:
+                    airport_id = runway_airports.get(runway_id)
+                    if airport_id:
+                        indicator = airport_indicators.get(reference_value(airport_id))
+                        if indicator:
+                            report.record_relationship(
+                                "AirportHeliport",
+                                agfs_table,
+                                {
+                                    "id": feature_id,
+                                    "associatedAerodrome_locationIndicatorICAO": indicator,
+                                },
+                                {
+                                    "ArrestingGear > runwayDirection"
+                                    " > RunwayDirection > usedRunway"
+                                    " > Runway > associatedAirportHeliport"
+                                    " > AirportHeliport > locationIndicatorICAO":
+                                    "associatedAerodrome_locationIndicatorICAO"
+                                },
+                            )
+
+        elif feature_type == "AircraftStand":
             apron_id = next(
                 (
                     element_reference(element)
@@ -5412,6 +5481,8 @@ def import_feature(
     runway_element_indicators: dict[str, str] | None = None,
     runway_marking_designators: dict[str, str] | None = None,
     runway_marking_indicators: dict[str, str] | None = None,
+    arresting_direction_runways: dict[str, str] | None = None,
+    runway_airports: dict[str, str] | None = None,
 ) -> str | None:
     feature_type = local_name(feature.tag)
     table = target_table(feature_type, available, feature)
@@ -5438,6 +5509,62 @@ def import_feature(
     normalize_temporal_values(time_slice, values)
     normalize_limit_values(time_slice, values)
     normalize_last_revision_values(values)
+    if feature_type == "ArrestingGear":
+        for measurement in ("length", "width", "distanceFromThreshold"):
+            value_element = next(
+                (
+                    element
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == measurement
+                ),
+                None,
+            )
+            if value_element is None:
+                continue
+            value = scalar_text(value_element)
+            if value is not None:
+                values[f"{measurement}_value"] = value
+            unit = value_element.attrib.get("uom")
+            if unit is not None:
+                values[f"{measurement}_uom"] = unit
+        status = next(
+            (
+                scalar_text(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "status"
+            ),
+            None,
+        )
+        if status:
+            values["lifecycleStageStatus"] = status
+        direction_id = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) in {"isUsedOn", "runwayDirection"}
+            ),
+            None,
+        )
+        if direction_id:
+            direction_id = reference_value(direction_id)
+            values["inUsedOnRunwayDirection"] = direction_id
+            runway_id = (
+                arresting_direction_runways.get(direction_id)
+                if arresting_direction_runways
+                else None
+            )
+            airport_id = (
+                runway_airports.get(reference_value(runway_id or ""))
+                if runway_airports
+                else None
+            )
+            indicator = (
+                airport_indicators.get(reference_value(airport_id or ""))
+                if airport_indicators
+                else None
+            )
+            if indicator:
+                values["associatedAerodrome_locationIndicatorICAO"] = indicator
     if feature_type == "Airspace":
         normalize_airspace_values(time_slice, values)
         # AirspaceActivation (activation/status/schedule) only applies to
@@ -5646,6 +5773,27 @@ def import_feature(
     )
     if airspace_services_column:
         mapping["Services"] = airspace_services_column
+    if feature_type == "ArrestingGear":
+        inner_slice = next(
+            (
+                child
+                for child in time_slice
+                if local_name(child.tag).endswith("TimeSlice")
+            ),
+            time_slice,
+        )
+        base = f"ArrestingGear > timeSlice > {local_name(inner_slice.tag)}"
+        if "lifecycleStageStatus" in values:
+            mapping[f"{base} > status"] = "lifecycleStageStatus"
+        if "inUsedOnRunwayDirection" in values:
+            mapping[f"{base} > runwayDirection"] = "inUsedOnRunwayDirection"
+        if "associatedAerodrome_locationIndicatorICAO" in values:
+            mapping[
+                "ArrestingGear > isUsedOn > RunwayDirection"
+                " > usedRunway > Runway"
+                " > associatedAirportHeliport > AirportHeliport"
+                " > locationIndicatorICAO"
+            ] = "associatedAerodrome_locationIndicatorICAO"
     aerodrome_column = apply_aircraft_stand_aerodrome_reference(
         feature_type, values, apron_element_indicators
     )
@@ -6225,6 +6373,7 @@ def main() -> None:
             "RunwayCentrelinePoint",
             "RunwayDirectionLightSystem",
             "RunwayMarking",
+            "ArrestingGear",
         } & available:
             airport_indicators = collect_airport_indicators(members)
         approach_direction_designators: dict[str, str] = {}
@@ -6337,6 +6486,16 @@ def main() -> None:
             if "RunwayCentrelinePoint" in available
             else {}
         )
+        arresting_direction_runways = (
+            collect_runway_direction_runways(members)
+            if {"ArrestingGearPolygon", "ArrestingGearLineString"} & available
+            else {}
+        )
+        runway_airports = (
+            collect_runway_airports(members)
+            if {"ArrestingGearPolygon", "ArrestingGearLineString"} & available
+            else {}
+        )
         reported_apron_ids = {
             str(contribution["id"])
             for contribution in reported_apron_relationships
@@ -6400,6 +6559,8 @@ def main() -> None:
             runway_marking_indicators,
             runway_direction_runways,
             runway_designators,
+            arresting_direction_runways,
+            runway_airports,
         )
         print(f"Processing {total_features} AIXM features...", flush=True)
         for position, feature in enumerate(members, start=1):
@@ -6471,6 +6632,8 @@ def main() -> None:
                 runway_element_indicators,
                 runway_marking_designators,
                 runway_marking_indicators,
+                arresting_direction_runways,
+                runway_airports,
             )
             if imported_table is None:
                 report.record_skip(feature_type)

@@ -9297,7 +9297,6 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<aixm:surfaceProperties>
 						<aixm:SurfaceCharacteristics gml:id="ID_APNELEM_ID_791">
 							<aixm:composition>ASPH</aixm:composition>
-							<aixm:composition>ASPH</aixm:composition>
 							<aixm:preparation>GRADED</aixm:preparation>
 							<aixm:classPCN>80</aixm:classPCN>
 							<aixm:pavementTypePCN>RIGID</aixm:pavementTypePCN>
@@ -56848,6 +56847,7 @@ Editorial note: this license is an instance of the BSD license template as provi
                             <gml:endPosition indeterminatePosition="unknown"/>
                         </gml:TimePeriod>
                     </aixm:featureLifetime>
+                    <aixm:intensityLevel>LIH</aixm:intensityLevel>
                     <!-- RWY  09L, approach lighting system,  Centre line barrette-->
                     <aixm:element>
                         <aixm:LightElement gml:id="ID_DCH_01_26_2023_N_223">
@@ -59130,7 +59130,6 @@ Editorial note: this license is an instance of the BSD license template as provi
                     <aixm:type>ALSAF</aixm:type>
                     <aixm:length uom="M">900</aixm:length>
                     <aixm:sequencedFlashing>YES</aixm:sequencedFlashing>
-										<aixm:intensityLevel>LIH</aixm:intensityLevel>
                     <aixm:servedRunwayDirection xlink:href="urn:uuid:c8455a6b-9319-4bb7-b797-08e644342d64"/>
                 </aixm:ApproachLightingSystemTimeSlice>
             </aixm:timeSlice>
@@ -87140,5 +87139,85 @@ Editorial note: this license is an instance of the BSD license template as provi
 				</aixm:ApronTimeSlice>
 			</aixm:timeSlice>
 		</aixm:Apron>
+	</message:hasMember>
+	<message:hasMember>
+		<aixm:ArrestingGear gml:id="AG_RWY09_03">
+			<gml:identifier codeSpace="urn:uuid:">550e8400-e29b-41d4-a716-446655440003</gml:identifier>
+			<aixm:timeSlice>
+				<aixm:ArrestingGearTimeSlice gml:id="AGTS_RWY09_03">
+					<gml:validTime>
+						<gml:TimePeriod gml:id="TP_AG_03">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</gml:validTime>
+					<aixm:interpretation>BASELINE</aixm:interpretation>
+					<aixm:sequenceNumber>1</aixm:sequenceNumber>
+					<aixm:featureLifetime>
+						<gml:TimePeriod gml:id="FLT_AG_03">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</aixm:featureLifetime>
+					<aixm:status>NORMAL</aixm:status>
+					<aixm:length uom="M">10</aixm:length>
+					<aixm:width uom="M">10</aixm:width>
+					<aixm:runwayDirection xlink:href="urn:uuid:c8455a6b-9319-4bb7-b797-08e644342d64"/>
+					<aixm:extent_surfaceExtent>
+						<aixm:ElevatedSurface gml:id="SF_AG_03" srsName="urn:ogc:def:crs:EPSG::4326">
+							<gml:patches>
+								<gml:PolygonPatch>
+									<gml:exterior>
+										<gml:LinearRing>
+											<gml:posList>52.375415 -31.963937 52.375817 -31.964006 52.375780 -31.964591 52.375377 -31.964522 52.375415 -31.963937</gml:posList>
+										</gml:LinearRing>
+									</gml:exterior>
+								</gml:PolygonPatch>
+							</gml:patches>
+							<aixm:elevation uom="M">30.0</aixm:elevation>
+							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
+							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+						</aixm:ElevatedSurface>
+					</aixm:extent_surfaceExtent>
+				</aixm:ArrestingGearTimeSlice>
+			</aixm:timeSlice>
+		</aixm:ArrestingGear>
+	</message:hasMember>
+	<message:hasMember>
+		<aixm:ArrestingGear gml:id="AG_RWY27_02">
+			<gml:identifier codeSpace="urn:uuid:">550e8400-e29b-41d4-a716-446655440002</gml:identifier>
+			<aixm:timeSlice>
+				<aixm:ArrestingGearTimeSlice gml:id="AGTS_RWY27_02">
+					<gml:validTime>
+						<gml:TimePeriod gml:id="TP_AG_02">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</gml:validTime>
+					<aixm:interpretation>BASELINE</aixm:interpretation>
+					<aixm:sequenceNumber>1</aixm:sequenceNumber>
+					<aixm:featureLifetime>
+						<gml:TimePeriod gml:id="FLT_AG_02">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</aixm:featureLifetime>
+					<aixm:status>NORMAL</aixm:status>
+					<aixm:runwayDirection xlink:href="urn:uuid:b802d439-e9f3-49f9-96e1-0153b837e113"/>
+					<aixm:extent_curveExtent>
+						<aixm:ElevatedCurve gml:id="CV_AG_02" srsName="urn:ogc:def:crs:EPSG::4326">
+							<gml:segments>
+								<gml:LineStringSegment>
+									<gml:posList>52.378905 -31.918000 52.378455 -31.917460</gml:posList>
+								</gml:LineStringSegment>
+							</gml:segments>
+							<aixm:elevation uom="M">16.5</aixm:elevation>
+							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
+							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+						</aixm:ElevatedCurve>
+					</aixm:extent_curveExtent>
+				</aixm:ArrestingGearTimeSlice>
+			</aixm:timeSlice>
+		</aixm:ArrestingGear>
 	</message:hasMember>
 </message:AIXMBasicMessage>
