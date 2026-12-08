@@ -5956,7 +5956,15 @@ def import_nested_light_elements(
         if not light_id:
             continue
         values: dict[str, object] = {"id": light_id, "lightSystemID": parent_id}
+        parent_agfs_type = target_table(
+            local_name(parent_feature.tag),
+            available,
+            parent_feature,
+        )
+        if parent_agfs_type:
+            values["lightSystemID_type"] = parent_agfs_type
         flatten(light_element, values)
+        normalize_elevated_point_values(light_element, values)
         normalize_nested_light_element_temporal_values(time_slice, values)
         values["lightSystemID"] = parent_id
         mapping = (
@@ -6004,6 +6012,9 @@ def import_nested_light_elements(
                     "lastRevision",
             }
         )
+        if parent_agfs_type:
+            mapping[f"{parent_type}"] = "lightSystemID_type"
+            mapping[f"{parent_type} > identifier"] = "lightSystemID"
         values = {
             key: value
             for key, value in values.items()
@@ -6011,6 +6022,8 @@ def import_nested_light_elements(
         }
         values["id"] = light_id
         values["lightSystemID"] = parent_id
+        if parent_agfs_type:
+            values["lightSystemID_type"] = parent_agfs_type
         geometry = make_geometry(
             light_element, geometries["LightElement"][1], geometry_index, owner_state
         )
@@ -6021,6 +6034,20 @@ def import_nested_light_elements(
             report.record_feature(
                 "LightElement", "LightElement", light_id, values, mapping, geometry
             )
+            if parent_agfs_type:
+                report.record_relationship(
+                    parent_type,
+                    "LightElement",
+                    {
+                        "id": light_id,
+                        "lightSystemID": parent_id,
+                        "lightSystemID_type": parent_agfs_type,
+                    },
+                    {
+                        f"{parent_type} > identifier": "lightSystemID",
+                        f"{parent_type}": "lightSystemID_type",
+                    },
+                )
         imported_count += 1
     return imported_count
 
