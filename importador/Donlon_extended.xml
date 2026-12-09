@@ -82548,7 +82548,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<!-- frangible not required by PANS-AIM -->
 							<aixm:frangible xsi:nil="true" nilReason="inapplicable"/>
 							<!-- visibleMaterial not required by PANS-AIM but contained in Appendix 1 "Aeronautical Data Catalogue" ("Material")-->
-							<aixm:visibleMaterial xsi:nil="true" nilReason="inapplicable"/>
+							<aixm:visibleMaterial>ADOBE_BRICK</aixm:visibleMaterial>
 							<!-- part designator is not required by PANS-AIM (see VerticalStructure.name) but may be used for multiple part obstacles. -->
 							<aixm:designator xsi:nil="true" nilReason="inapplicable"/>
 							<!-- horizontalProjection required by PANS-AIM Table A6-2 "horizontal position" and ENR 5.4,AD 2/3.10 "obstacle position. -->							
@@ -82590,7 +82590,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<aixm:hostedNavaidEquipment xsi:nil="true" nilReason="inapplicable"/>
 					<aixm:hostedSpecialNavStation xsi:nil="true" nilReason="inapplicable"/>
 					<aixm:hostedUnit xsi:nil="true" nilReason="inapplicable"/>
-					<aixm:hostedOrganisation xsi:nil="true" nilReason="inapplicable"/>
+					<aixm:hostedOrganisation xlink:href="uuid.6384a4e0-8497-4f83-8eaa-d73ef549d90e"/>
 					<aixm:supportedService xsi:nil="true" nilReason="inapplicable"/>
 					<!-- Coding that the obstacle is marked using an annotation (acc. to CP AIXM-322).-->
 					<aixm:annotation>
@@ -82830,6 +82830,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<aixm:verticalExtentAccuracy uom="M">30</aixm:verticalExtentAccuracy>
 							<aixm:type>WINDMILL_FARMS</aixm:type>
 							<aixm:markingFirstColour>GREEN</aixm:markingFirstColour>
+							<aixm:visibleMaterial>FIBREGLASS</aixm:visibleMaterial>
 							<aixm:horizontalProjection_surfaceExtent>
 								<aixm:ElevatedSurface srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ep0002-1">
 									<gml:patches>
@@ -82976,6 +82977,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<aixm:type>CATENARY</aixm:type>
 							<aixm:constructionStatus>COMPLETED</aixm:constructionStatus>
 							<aixm:designator>OBS-0004-2</aixm:designator>
+							<aixm:visibleMaterial>METAL</aixm:visibleMaterial>
 							<aixm:horizontalProjection_linearExtent>
 								<aixm:ElevatedCurve srsName="urn:ogc:def:crs:EPSG::4326" gml:id="crv1242">
 									<gml:segments>

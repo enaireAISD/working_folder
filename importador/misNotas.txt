@@ -32,16 +32,18 @@ LightElement
 GuidanceLine
 - I do not know where AIXM5.1.1 stores  maximumWingspan for 
 
-
-
-
-
 Obstacle 
 - tiene id y identifier
-- I think hostedOrganisation has no operational meaning
+- hostedOrganisations I assume is "Operator / Owner" from PANS AIM Data Catalog. But in AIXM it lisk algo to UNit and many others, and it seems it is more designed to manege teh hosted. I also make it only one posible ocurrence. The operational interest is on how manages the obstacle. But thisis diferent to what is stated at the Codibg Guidelines. https://swim-eurocontrol.atlassian.net/wiki/spaces/ACGOBS/pages/211878338/Obstacle+operator+owner
+
 
 ObstaclePartPoint
-- revisar vertical extent y los campos height, ¿son lo mismo?
+- What to do with height? See https://swim-eurocontrol.atlassian.net/wiki/spaces/ACGOBS/pages/211878328/Vertical+Extent+Elevation+and+Height
+- removed lighting as it is a lightElement linked to the obstacle and added isLigthed
+
+
+
+to do
 
 RunwayCentreLinePoint
 - declared distances as a array in teh schame wich becpnes a string in the GPKG

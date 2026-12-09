@@ -11,23 +11,22 @@
 		"properties": {
 			"type": "object",
 			"properties": {
-				"name": { "type": "string" },
+				"obstacle_name": { "type": "string" },
 				"designator": {"type": "string"},
 				"isPartOf": {
-					"type": "object",
-					"description": "Parent obstacle for this obstacle part",
-					"properties": {
-						"obstacle": {
+					
 							"title": "Obstacle",
 							"description": "Parent obstacle for this obstacle part",
 							"x-ogc-role": "reference",
-							"x-ogc-collectionId": "obstacles",
+							"x-ogc-collectionId": "Obstacle",
 							"type": "string"
-						}
-					}
+						
+					
 				},
+			
 				"height": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "NM", "KM", "M", "FT", "MI", "CM" ] }, "heightReference": { "type": "string", "enum": [ "HAA", "HAL", "HAS", "HAT" ] }, "specialHeightValue": { "type": "string", "enum": [ "CEILING", "FLOOR", "GND", "UNL" ] }, "verticalReference": { "type": "string", "enum": [ "MSL", "SFC", "STD", "WGS84" ] } }, "required": [ "value", "uom" ] },
 				"isMobile": { "type": "boolean" },
+				"isLighted": { "type": "boolean" },
 				"markingFirstColour": { "type": "string", "enum": [ "AMBER", "BLACK", "BLUE", "BROWN", "GREEN", "GREY", "LIGHT_GREY", "MAGENTA", "ORANGE", "PINK", "PURPLE", "RED", "VIOLET", "WHITE", "YELLOW" ] },
 				"markingSecondColour": { "type": "string", "enum": [ "AMBER", "BLACK", "BLUE", "BROWN", "GREEN", "GREY", "LIGHT_GREY", "MAGENTA", "ORANGE", "PINK", "PURPLE", "RED", "VIOLET", "WHITE", "YELLOW" ] },
 				"markingPattern": { "type": "string", "enum": [ "CHEQUERED", "FLAG", "HORIZONTAL_BANDS", "MARKERS", "MONOCOLOUR", "VERTICAL_BANDS" ] },
@@ -35,8 +34,7 @@
 				"topElevation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "NM", "KM", "M", "FT", "MI", "CM" ] } }, "required": [ "value", "uom" ] },
 				"verticalExtent": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "NM", "KM", "M", "FT", "MI", "CM" ] } }, "required": [ "value", "uom" ] },
 				"type": { "type": "string", "enum": [ "AG_EQUIP", "AIRPORT_BEACON", "ANTENNA", "ARCH", "BLASTFENCE", "BRIDGE", "BUILDING", "BUSH", "CABLE_CAR", "CABLE_RAILWAY", "CATENARY", "COMPRESSED_AIR_SYSTEM", "CONTROL_MONITORING_SYSTEM", "CONTROL_TOWER", "COOLING_TOWER", "CRANE", "DAM", "DOME", "EARTHERN_WORKS", "ELECTRICAL_EXIT_LIGHT", "ELECTRICAL_SYSTEM", "ELEVATOR", "FENCE", "FIXED_BASE_OPERATOR", "FOREST", "FUEL_SYSTEM", "GATE", "GENERAL_UTILITY", "GRAIN_ELEVATOR", "HANGAR", "HEAT_COOL_SYSTEM", "INDUSTRIAL_SYSTEM", "LIGHT_STANCHION", "LIGHTHOUSE", "MONUMENT", "NATURAL_GAS_SYSTEM", "NATURAL_HIGHPOINT", "NAVAID", "NUCLEAR_REACTOR", "POLE", "POWER_PLANT", "POWERLINE_PYLON", "REFINERY", "RIG", "SALTWATER_SYSTEM", "SIGN", "SPIRE", "STACK", "STADIUM", "STORM_SYSTEM", "TANK", "TERMINAL", "TETHERED_BALLOON", "TOWER", "TRAMWAY", "TRANSMISSION_LINE", "TRANSMISSION_LINE_TOWER", "TREE", "URBAN", "VEGETATION", "WALL", "WASTEWATER_SYSTEM", "WATER_SYSTEM", "WATER_TOWER", "WINDMILL", "WINDMILL_FARMS", "WINDSOCK" ] },
-				"lightElement_colour": { "type": "string", "enum": [ "AMBER", "BLACK", "BLUE", "BROWN", "GREEN", "GREY", "LIGHT_GREY", "MAGENTA", "ORANGE", "PINK", "PURPLE", "RED", "VIOLET", "WHITE", "YELLOW" ] },
-				"lightElement_type": { "type": "string", "enum": [ "FLOOD", "STROBE" ] },
+				
 				"startEntityLifetime": { "type": "string", "format": "date-time" },
 				"endEntityLifetime": { "type": "string", "format": "date-time" },
 				"startValidity": { "type": "string", "format": "date-time" },

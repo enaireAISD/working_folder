@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://localhost:8080/agfs/schemas/1.0/GuidanceLineMarking",
-    "title": "GuidanceLineMarking FeatureCollection",
+    "$id": "https://localhost:8080/agfs/schemas/1.0/GuidanceLineMarkingLine",
+    "title": "GuidanceLineMarkingLine FeatureCollection",
     "description": "GeoJSON Feature representing a guidance line marking with LineString geometry for the Aeronautical Geospatial Feature Service.",
     "type": "object",
     "allOf": [ { "$ref": "https://geojson.org/schema/FeatureCollection.json" } ],
@@ -23,7 +23,14 @@
                             "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
                             "geoidUndulation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
                             "horizontalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
-                            "markedGuidanceLine": { "type": "string" },
+                            "": { "type": "string" },
+                            "markedGuidanceLine":  {
+                                "title": "marked GuidanceLine",
+                                "description": "GuidanceLine this marking marks.",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "GuidanceLine",
+                                "type": "string"
+                            },
                             "verticalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
                             "verticalDatum": { "type": "string", "enum": [ "AHD", "EGM_96", "NAVD88" ] },
                             "startValidity": { "type": "string", "format": "date-time" },

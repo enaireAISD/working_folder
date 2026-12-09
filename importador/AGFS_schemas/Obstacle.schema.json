@@ -27,32 +27,23 @@
 										"properties": {
 											"identifier": { "type": "string" },
 											"name": { "type": "string" },
-											"designator": { "type": "string" },
 											"length": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "NM", "KM", "M", "FT", "MI", "CM" ] } }, "required": [ "value", "uom" ] },
 											"width": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "NM", "KM", "M", "FT", "MI", "CM" ] } }, "required": [ "value", "uom" ] },
 											"radius": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "NM", "KM", "M", "FT", "MI", "CM" ] } }, "required": [ "value", "uom" ] },
 											"type": { "type": "string", "enum": [ "AG_EQUIP", "AIRPORT_BEACON", "ANTENNA", "ARCH", "BLASTFENCE", "BRIDGE", "BUILDING", "BUSH", "CABLE_CAR", "CABLE_RAILWAY", "CATENARY", "COMPRESSED_AIR_SYSTEM", "CONTROL_MONITORING_SYSTEM", "CONTROL_TOWER", "COOLING_TOWER", "CRANE", "DAM", "DOME", "EARTHERN_WORKS", "ELECTRICAL_EXIT_LIGHT", "ELECTRICAL_SYSTEM", "ELEVATOR", "FENCE", "FIXED_BASE_OPERATOR", "FOREST", "FUEL_SYSTEM", "GATE", "GENERAL_UTILITY", "GRAIN_ELEVATOR", "HANGAR", "HEAT_COOL_SYSTEM", "INDUSTRIAL_SYSTEM", "LIGHT_STANCHION", "LIGHTHOUSE", "MONUMENT", "NATURAL_GAS_SYSTEM", "NATURAL_HIGHPOINT", "NAVAID", "NUCLEAR_REACTOR", "POLE", "POWER_PLANT", "POWERLINE_PYLON", "REFINERY", "RIG", "SALTWATER_SYSTEM", "SIGN", "SPIRE", "STACK", "STADIUM", "STORM_SYSTEM", "TANK", "TERMINAL", "TETHERED_BALLOON", "TOWER", "TRAMWAY", "TRANSMISSION_LINE", "TRANSMISSION_LINE_TOWER", "TREE", "URBAN", "VEGETATION", "WALL", "WASTEWATER_SYSTEM", "WATER_SYSTEM", "WATER_TOWER", "WINDMILL", "WINDMILL_FARMS", "WINDSOCK" ] },
 											"isMarkingICAOStandard": { "type": "boolean" },
-											"hostedOrganisations": {
-												"type": "array",
-												"title": "Hosted organisations",
-												"description": "List of legal entities that are located or are responsible for a vertical structure",
-												"items": {
-													"type": "object",
-													"properties": {
-														"hostedOrganisation": {
-															"title": "Hosted organisation",
-															"description": "Legal entities that are located or are responsible for a vertical structure",
-															"x-ogc-role": "reference",
-															"x-ogc-collectionId": "organisations",
-															"type": "string"
-														}
-													},
-													"required": [
-														"hostedOrganisation"
-													]
-												}
+											"responsibleOrganisation": {
+					
+														"title": "Organisation managing the obstacle.",
+														"description": "Name and Contact information of obstacle operator or owner",
+														"x-ogc-role": "reference",
+														"x-ogc-collectionId": "Organisation",
+														"type": "string"
+													
+												
 											},
+											"responsibleOrganisation_name" : { "type": "string" },
+										
 											"startEntityLifetime": { "type": "string", "format": "date-time" },
 											"endEntityLifetime": { "type": "string", "format": "date-time" },
 											"startValidity": { "type": "string", "format": "date-time" },

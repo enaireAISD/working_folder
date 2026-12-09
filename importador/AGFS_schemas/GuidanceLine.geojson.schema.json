@@ -20,7 +20,7 @@
                             "type": { "type": "string" },
                             "usageDirection": { "type": "string", "enum": [ "BACKWARD", "BOTH", "FORWARD" ] },
                             "connectedStand_maximumWingspan": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
-                            "TBD_associatedAerodrome_locationIndicatorICAO": { "type": "string" },
+                            "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
                             "connectedApron":  {
                                 "title": "connected Apron",
                                 "description": "Apron this guidanceLine connect to.",

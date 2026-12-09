@@ -197,9 +197,10 @@ SPECIAL_ACTIVITY_AIRSPACE_TYPES = {"ADIZ", "P", "D", "MTR", "R", "TRA", "TSA"}
 DEFINED_AGFS_MAPPINGS = {
     # Identity / generic references
     "id": "<Feature> > identifier",
+    "obstacle_name": "VerticalStructure > timeSlice > <TimeSlice> > name",
     "lifecycleStageStatus": "ArrestingGear > timeSlice > ArrestingGearTimeSlice > status",
     "identifier": "VerticalStructure > identifier",
-    "isPartOf_obstacle": "VerticalStructure > identifier",
+    "isPartOf": "VerticalStructure > identifier",
     "startValidity": "validTime > TimePeriod > beginPosition",
     "endValidity": "validTime > TimePeriod > endPosition",
     "startEntityLifetime": "featureLifetime > TimePeriod > beginPosition",
@@ -449,7 +450,7 @@ def aixm_field_paths(element: ET.Element, prefix: str = "") -> list[tuple[str, s
 def derived_source_path(field: str, paths: list[str], feature_type: str) -> str:
     root_paths = {
         "id": f"{feature_type} > identifier",
-        "isPartOf_obstacle": "VerticalStructure > identifier",
+        "isPartOf": "VerticalStructure > identifier",
     }
     special_suffixes = {
         "startValidity": "validTime > TimePeriod > beginPosition",
@@ -2567,6 +2568,7 @@ def normalize_obstacle_part_lighting(element: ET.Element, values: dict[str, obje
         (candidate for candidate in element.iter() if local_name(candidate.tag) == "LightElement"),
         None,
     )
+    values["isLighted"] = light_element is not None
     if light_element is None:
         return
     for child in light_element:
@@ -2694,6 +2696,78 @@ def element_reference(element: ET.Element) -> str | None:
 def unique_references(values) -> list[str]:
     """Keep the first occurrence of each truthy reference."""
     return list(dict.fromkeys(value for value in values if value))
+
+
+def collect_organisation_names(members: list[ET.Element]) -> dict[str, str]:
+    """Index OrganisationAuthority names by feature UUID."""
+    names: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "OrganisationAuthority":
+            continue
+        organisation_id = reference_value(feature_identifier(feature) or "")
+        if not organisation_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        name = next(
+            (
+                scalar_text(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "name"
+            ),
+            None,
+        )
+        if name:
+            names[organisation_id] = name
+    return names
+
+
+def collect_hosted_organisation_references(
+    members: list[ET.Element],
+    organisation_names: dict[str, str],
+) -> tuple[dict[str, str], dict[str, str], list[dict[str, object]]]:
+    """Resolve first hostedOrganisation for each VerticalStructure."""
+    organisation_ids: dict[str, str] = {}
+    organisation_names_by_obstacle: dict[str, str] = {}
+    contributions: list[dict[str, object]] = []
+
+    for feature in members:
+        if local_name(feature.tag) != "VerticalStructure":
+            continue
+        obstacle_id = reference_value(feature_identifier(feature) or "")
+        if not obstacle_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        organisation_id = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "hostedOrganisation"
+            ),
+            None,
+        )
+        if not organisation_id:
+            continue
+        organisation_id = reference_value(organisation_id)
+        organisation_ids[obstacle_id] = organisation_id
+        organisation_name = organisation_names.get(organisation_id)
+        if organisation_name:
+            organisation_names_by_obstacle[obstacle_id] = organisation_name
+        contributions.append(
+            {
+                "type": "OrganisationAuthority",
+                "id": organisation_id,
+                "obstacle": obstacle_id,
+                "organisationName": organisation_name,
+            }
+        )
+
+    return organisation_ids, organisation_names_by_obstacle, contributions
 
 
 def collect_unit_names(members: list[ET.Element]) -> dict[str, str]:
@@ -3909,6 +3983,21 @@ def target_table(
     available: set[str],
     feature: ET.Element | None = None,
 ) -> str | None:
+    if feature_type == "GuidanceLineMarking":
+        if feature is not None:
+            if any(
+                local_name(candidate.tag) == "ElevatedSurface"
+                for candidate in feature.iter()
+            ):
+                table = "GuidanceLineMarkingPolygon"
+                return table if table in available else None
+            if any(
+                local_name(candidate.tag) == "ElevatedCurve"
+                for candidate in feature.iter()
+            ):
+                table = "GuidanceLineMarkingLine"
+                return table if table in available else None
+        return None
     if feature_type == "ArrestingGear":
         if feature is not None:
             for candidate in feature.iter():
@@ -4492,6 +4581,10 @@ def record_cross_feature_provenance(
     runway_designators: dict[str, str],
     arresting_direction_runways: dict[str, str],
     runway_airports: dict[str, str],
+    guidance_indicators: dict[str, str],
+    guidance_marking_indicators: dict[str, str],
+    hosted_organisation_ids: dict[str, str],
+    hosted_organisation_names: dict[str, str],
 ) -> None:
     """Record linked AIXM sources that supply derived AGFS attributes."""
 
@@ -4559,6 +4652,73 @@ def record_cross_feature_provenance(
                                     "associatedAerodrome_locationIndicatorICAO"
                                 },
                             )
+
+        elif feature_type == "GuidanceLineMarking":
+            indicator = guidance_marking_indicators.get(feature_id)
+            if indicator:
+                agfs_table = (
+                    "GuidanceLineMarkingPolygon"
+                    if any(
+                        local_name(candidate.tag) == "ElevatedSurface"
+                        for candidate in feature.iter()
+                    )
+                    else "GuidanceLineMarkingLine"
+                )
+                report.record_relationship(
+                    "AirportHeliport",
+                    agfs_table,
+                    {
+                        "id": feature_id,
+                        "associatedAerodrome_locationIndicatorICAO": indicator,
+                    },
+                    {
+                        "GuidanceLineMarking > markedGuidanceLine"
+                        " > GuidanceLine > AirportHeliport"
+                        " > locationIndicatorICAO":
+                        "associatedAerodrome_locationIndicatorICAO"
+                    },
+                )
+
+        elif feature_type == "GuidanceLine":
+            indicator = guidance_indicators.get(feature_id)
+            if indicator:
+                connection_source = None
+                for connection_name in (
+                    "connectedApron",
+                    "connectedTaxiway",
+                    "connectedStand",
+                    "connectedRunwayCentrelinePoint",
+                ):
+                    connection_id = next(
+                        (
+                            element_reference(element)
+                            for element in time_slice.iter()
+                            if local_name(element.tag) == connection_name
+                        ),
+                        None,
+                    )
+                    if connection_id:
+                        connection_source = connection_name
+                        break
+                report.record_relationship(
+                    "AirportHeliport",
+                    "GuidanceLine",
+                    {
+                        "id": feature_id,
+                        "associatedAerodrome_locationIndicatorICAO": indicator,
+                    },
+                    {
+                        (
+                            f"GuidanceLine > timeSlice"
+                            f" > GuidanceLineTimeSlice > {connection_source}"
+                            " > AirportHeliport > locationIndicatorICAO"
+                            if connection_source
+                            else "GuidanceLine > connected element"
+                            " > AirportHeliport > locationIndicatorICAO"
+                        ):
+                        "associatedAerodrome_locationIndicatorICAO"
+                    },
+                )
 
         elif feature_type == "AircraftStand":
             apron_id = next(
@@ -4977,6 +5137,175 @@ def apply_approach_lighting_references(
         aerodrome_column = "associatedAerodrome_locationIndicatorICAO"
 
     return designator_column, aerodrome_column
+
+
+def collect_guidance_line_aerodrome_indicators(
+    members: list[ET.Element],
+    airport_indicators: dict[str, str],
+    runway_centreline_indicators: dict[str, str],
+) -> dict[str, str]:
+    """Resolve GuidanceLine aerodromes from every supported connection type."""
+    apron_airports: dict[str, str] = {}
+    taxiway_airports: dict[str, str] = {}
+    apron_element_aprons: dict[str, str] = {}
+    stand_apron_elements: dict[str, str] = {}
+
+    for feature in members:
+        feature_type = local_name(feature.tag)
+        feature_id = reference_value(feature_identifier(feature) or "")
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        if feature_type == "Apron":
+            airport_id = next(
+                (
+                    element_reference(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == "associatedAirportHeliport"
+                ),
+                None,
+            )
+            if airport_id:
+                apron_airports[feature_id] = reference_value(airport_id)
+        elif feature_type == "Taxiway":
+            airport_id = next(
+                (
+                    element_reference(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == "associatedAirportHeliport"
+                ),
+                None,
+            )
+            if airport_id:
+                taxiway_airports[feature_id] = reference_value(airport_id)
+        elif feature_type == "ApronElement":
+            apron_id = next(
+                (
+                    element_reference(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == "associatedApron"
+                ),
+                None,
+            )
+            if apron_id:
+                apron_element_aprons[feature_id] = reference_value(apron_id)
+        elif feature_type == "AircraftStand":
+            apron_element_id = next(
+                (
+                    element_reference(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == "apronLocation"
+                ),
+                None,
+            )
+            if apron_element_id:
+                stand_apron_elements[feature_id] = reference_value(apron_element_id)
+
+    indicators: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "GuidanceLine":
+            continue
+        guidance_id = reference_value(feature_identifier(feature) or "")
+        if not guidance_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        indicator = None
+        for connection_name in (
+            "connectedApron",
+            "connectedTaxiway",
+            "connectedStand",
+            "connectedRunwayCentrelinePoint",
+        ):
+            connection_id = next(
+                (
+                    element_reference(element)
+                    for element in time_slice.iter()
+                    if local_name(element.tag) == connection_name
+                ),
+                None,
+            )
+            if not connection_id:
+                continue
+            connection_id = reference_value(connection_id)
+            airport_id = None
+            if connection_name == "connectedApron":
+                airport_id = apron_airports.get(connection_id)
+            elif connection_name == "connectedTaxiway":
+                airport_id = taxiway_airports.get(connection_id)
+            elif connection_name == "connectedStand":
+                apron_element_id = stand_apron_elements.get(connection_id)
+                apron_id = (
+                    apron_element_aprons.get(apron_element_id)
+                    if apron_element_id
+                    else None
+                )
+                airport_id = apron_airports.get(apron_id) if apron_id else None
+            elif connection_name == "connectedRunwayCentrelinePoint":
+                indicator = runway_centreline_indicators.get(connection_id)
+            if airport_id:
+                indicator = airport_indicators.get(reference_value(airport_id))
+            if indicator:
+                break
+        if indicator:
+            indicators[guidance_id] = indicator
+    return indicators
+
+
+def collect_guidance_line_marking_aerodrome_indicators(
+    members: list[ET.Element],
+    guidance_indicators: dict[str, str],
+) -> dict[str, str]:
+    """Resolve marking aerodromes through markedGuidanceLine."""
+    indicators: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "GuidanceLineMarking":
+            continue
+        marking_id = reference_value(feature_identifier(feature) or "")
+        if not marking_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        guidance_id = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "markedGuidanceLine"
+            ),
+            None,
+        )
+        if guidance_id:
+            indicator = guidance_indicators.get(reference_value(guidance_id))
+            if indicator:
+                indicators[marking_id] = indicator
+    return indicators
+
+
+def apply_guidance_line_aerodrome_reference(
+    connection: sqlite3.Connection,
+    table: str,
+    feature_type: str,
+    feature_id: str,
+    values: dict[str, object],
+    guidance_indicators: dict[str, str] | None,
+) -> str | None:
+    if feature_type != "GuidanceLine" or not guidance_indicators:
+        return None
+    column = "associatedAerodrome_locationIndicatorICAO"
+    if column not in table_columns(connection, table):
+        return None
+    indicator = guidance_indicators.get(reference_value(feature_id))
+    if not indicator:
+        return None
+    values[column] = indicator
+    return column
 
 
 def collect_runway_centreline_aerodrome_indicators(
@@ -5483,6 +5812,10 @@ def import_feature(
     runway_marking_indicators: dict[str, str] | None = None,
     arresting_direction_runways: dict[str, str] | None = None,
     runway_airports: dict[str, str] | None = None,
+    guidance_indicators: dict[str, str] | None = None,
+    guidance_marking_indicators: dict[str, str] | None = None,
+    hosted_organisation_ids: dict[str, str] | None = None,
+    hosted_organisation_names: dict[str, str] | None = None,
 ) -> str | None:
     feature_type = local_name(feature.tag)
     table = target_table(feature_type, available, feature)
@@ -5592,8 +5925,28 @@ def import_feature(
         normalize_organisation_contact(time_slice, values)
     if feature_type == "VerticalStructure":
         normalize_vertical_structure_values(time_slice, values)
+        organisation_id = (
+            hosted_organisation_ids.get(feature_id)
+            if hosted_organisation_ids
+            else None
+        )
+        if organisation_id:
+            values["responsibleOrganisation"] = organisation_id
+            organisation_name = (
+                hosted_organisation_names.get(feature_id)
+                if hosted_organisation_names
+                else None
+            )
+            if organisation_name:
+                values["responsibleOrganisation_name"] = organisation_name
     if feature_type == "GuidanceLineMarking":
         normalize_guidance_line_marking_values(time_slice, values)
+        normalize_elevated_surface_values(time_slice, values)
+        indicator = (guidance_marking_indicators or {}).get(
+            reference_value(feature_id)
+        )
+        if indicator:
+            values["associatedAerodrome_locationIndicatorICAO"] = indicator
     if feature_type == "RunwayMarking":
         normalize_runway_marking_values(time_slice, values)
     if feature_type == "StandMarking":
@@ -5613,7 +5966,38 @@ def import_feature(
                     value = scalar_text(child)
                     if value:
                         values[name] = value
-    if feature_type == "AircraftStand":
+    if feature_type == "VerticalStructure":
+        organisation_id = (
+            hosted_organisation_ids.get(feature_id)
+            if hosted_organisation_ids
+            else None
+        )
+        if organisation_id:
+            organisation_name = hosted_organisation_names.get(feature_id)
+            values: dict[str, object] = {
+                "id": feature_id,
+                "responsibleOrganisation": organisation_id,
+            }
+            if organisation_name:
+                values["responsibleOrganisation_name"] = organisation_name
+            mapping = {
+                "VerticalStructure > timeSlice"
+                " > <TimeSlice> > hostedOrganisation":
+                "responsibleOrganisation",
+            }
+            if organisation_name:
+                mapping[
+                    "OrganisationAuthority > timeSlice"
+                    " > OrganisationAuthorityTimeSlice > name"
+                ] = "responsibleOrganisation_name"
+            report.record_relationship(
+                "OrganisationAuthority",
+                "Obstacle",
+                values,
+                mapping,
+            )
+
+    elif feature_type == "AircraftStand":
         has_position = any(
             local_name(candidate.tag) == "ElevatedPoint"
             for candidate in time_slice.iter()
@@ -5729,6 +6113,16 @@ def import_feature(
         normalize_runway_values(time_slice, values)
     if feature_type == "RunwayDirection":
         normalize_runway_direction_values(time_slice, values)
+    guidance_aerodrome_column = None
+    if feature_type == "GuidanceLine":
+        guidance_aerodrome_column = apply_guidance_line_aerodrome_reference(
+            connection,
+            table,
+            feature_type,
+            feature_id,
+            values,
+            guidance_indicators,
+        )
     if feature_type == "RunwayDirectionLightSystem":
         normalize_runway_direction_light_system_values(time_slice, values)
     if feature_type == "RunwayCentrelinePoint":
@@ -5773,6 +6167,27 @@ def import_feature(
     )
     if airspace_services_column:
         mapping["Services"] = airspace_services_column
+    if feature_type == "GuidanceLineMarking":
+        marked_guidance = next(
+            (
+                element_reference(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "markedGuidanceLine"
+            ),
+            None,
+        )
+        if marked_guidance:
+            mapping[
+                "GuidanceLineMarking > timeSlice"
+                " > GuidanceLineMarkingTimeSlice"
+                " > markedGuidanceLine"
+            ] = "markedGuidanceLine"
+        if "associatedAerodrome_locationIndicatorICAO" in values:
+            mapping[
+                "GuidanceLineMarking > markedGuidanceLine"
+                " > GuidanceLine > AirportHeliport"
+                " > locationIndicatorICAO"
+            ] = "associatedAerodrome_locationIndicatorICAO"
     if feature_type == "ArrestingGear":
         inner_slice = next(
             (
@@ -5935,6 +6350,12 @@ def import_feature(
         mapping[APPROACH_LIGHTING_AERODROME_SOURCE_PATH] = (
             approach_aerodrome_column
         )
+    if guidance_aerodrome_column:
+        mapping[
+            "GuidanceLine > connectedApron|connectedTaxiway"
+            "|connectedStand|connectedRunwayCentrelinePoint"
+            " > AirportHeliport > locationIndicatorICAO"
+        ] = guidance_aerodrome_column
     if apron_supply_service_column:
         mapping[APRON_SUPPLY_SERVICE_SOURCE_PATH] = apron_supply_service_column
     if feature_type == "StandMarking":
@@ -6088,33 +6509,36 @@ def import_nested_light_elements(
 ) -> int:
     if "LightElement" not in available:
         return 0
-    parent_id = feature_identifier(parent_feature)
-    if not parent_id:
+    obstacle_id = feature_identifier(parent_feature)
+    if not obstacle_id:
         return 0
     imported_count = 0
     inner_time_slice = next(
         (child for child in time_slice if local_name(child.tag).endswith("TimeSlice")),
         time_slice,
     )
-    path_prefix = f"{local_name(parent_feature.tag)} > timeSlice > {local_name(inner_time_slice.tag)} > element"
-    for light_element in time_slice.iter():
-        if local_name(light_element.tag) != "LightElement":
-            continue
+    parent_type = local_name(parent_feature.tag)
+    parent_slice_name = local_name(inner_time_slice.tag)
+    parent_base = f"{parent_type} > timeSlice > {parent_slice_name}"
+
+    def import_one(
+        light_element: ET.Element,
+        light_system_id: str,
+        light_system_table: str,
+        path_prefix: str,
+    ) -> bool:
+        nonlocal imported_count
         light_id = light_element.attrib.get(f"{{{GML}}}id")
         if not light_id:
-            continue
-        values: dict[str, object] = {"id": light_id, "lightSystemID": parent_id}
-        parent_agfs_type = target_table(
-            local_name(parent_feature.tag),
-            available,
-            parent_feature,
-        )
-        if parent_agfs_type:
-            values["lightSystemID_type"] = parent_agfs_type
+            return False
+        values: dict[str, object] = {
+            "id": light_id,
+            "lightSystemID": light_system_id,
+            "lightSystemID_type": light_system_table,
+        }
         flatten(light_element, values)
         normalize_elevated_point_values(light_element, values)
         normalize_nested_light_element_temporal_values(time_slice, values)
-        values["lightSystemID"] = parent_id
         mapping = (
             feature_field_mapping(
                 connection,
@@ -6127,9 +6551,6 @@ def import_nested_light_elements(
             if report is not None
             else {}
         )
-        parent_type = local_name(parent_feature.tag)
-        parent_slice_name = local_name(inner_time_slice.tag)
-        parent_base = f"{parent_type} > timeSlice > {parent_slice_name}"
         parent_temporal_destinations = {
             "startValidity",
             "endValidity",
@@ -6160,7 +6581,10 @@ def import_nested_light_elements(
                     "lastRevision",
             }
         )
-        if parent_agfs_type:
+        if light_system_table.startswith("ObstaclePart"):
+            mapping[f"{light_system_table}"] = "lightSystemID_type"
+            mapping[f"{light_system_table} > id"] = "lightSystemID"
+        else:
             mapping[f"{parent_type}"] = "lightSystemID_type"
             mapping[f"{parent_type} > identifier"] = "lightSystemID"
         values = {
@@ -6169,34 +6593,80 @@ def import_nested_light_elements(
             if key in table_columns(connection, "LightElement")
         }
         values["id"] = light_id
-        values["lightSystemID"] = parent_id
-        if parent_agfs_type:
-            values["lightSystemID_type"] = parent_agfs_type
+        values["lightSystemID"] = light_system_id
+        values["lightSystemID_type"] = light_system_table
         geometry = make_geometry(
             light_element, geometries["LightElement"][1], geometry_index, owner_state
         )
         if geometry is None:
-            continue
+            return False
         write_row(connection, gpkg, "LightElement", values, geometry, geometries)
         if report is not None:
             report.record_feature(
                 "LightElement", "LightElement", light_id, values, mapping, geometry
             )
-            if parent_agfs_type:
-                report.record_relationship(
-                    parent_type,
-                    "LightElement",
-                    {
-                        "id": light_id,
-                        "lightSystemID": parent_id,
-                        "lightSystemID_type": parent_agfs_type,
-                    },
-                    {
-                        f"{parent_type} > identifier": "lightSystemID",
-                        f"{parent_type}": "lightSystemID_type",
-                    },
-                )
+            relationship_type = (
+                light_system_table
+                if light_system_table.startswith("ObstaclePart")
+                else parent_type
+            )
+            relationship_mapping = (
+                {
+                    f"{light_system_table} > id": "lightSystemID",
+                    f"{light_system_table}": "lightSystemID_type",
+                }
+                if light_system_table.startswith("ObstaclePart")
+                else {
+                    f"{parent_type} > identifier": "lightSystemID",
+                    f"{parent_type}": "lightSystemID_type",
+                }
+            )
+            report.record_relationship(
+                relationship_type,
+                "LightElement",
+                {
+                    "id": light_id,
+                    "lightSystemID": light_system_id,
+                    "lightSystemID_type": light_system_table,
+                },
+                relationship_mapping,
+            )
         imported_count += 1
+        return True
+
+    if parent_type == "VerticalStructure":
+        parts = parent_feature.findall(f".//{{{AIXM}}}VerticalStructurePart")
+        for index, part in enumerate(parts, start=1):
+            part_id = f"{obstacle_id}-part-{index}"
+            part_table_name = part_table(part)
+            if not part_table_name or part_table_name not in available:
+                continue
+            part_path = (
+                f"VerticalStructure > timeSlice > {parent_slice_name}"
+                f" > part > VerticalStructurePart"
+            )
+            for light_element in part.iter():
+                if local_name(light_element.tag) == "LightElement":
+                    import_one(
+                        light_element,
+                        part_id,
+                        part_table_name,
+                        part_path,
+                    )
+        return imported_count
+
+    parent_agfs_type = target_table(parent_type, available, parent_feature)
+    if not parent_agfs_type:
+        return 0
+    path_prefix = f"{parent_type} > timeSlice > {parent_slice_name} > element"
+    for light_element in time_slice.iter():
+        if local_name(light_element.tag) == "LightElement":
+            import_one(
+                light_element,
+                obstacle_id,
+                parent_agfs_type,
+                path_prefix,
+            )
     return imported_count
 
 
@@ -6283,6 +6753,15 @@ def main() -> None:
             table in available for table in ("ATSAirspace", "SpecialActivityAirspace")
         )
         unit_names = collect_unit_names(members)
+        organisation_names = collect_organisation_names(members)
+        (
+            hosted_organisation_ids,
+            hosted_organisation_names,
+            hosted_organisation_contributions,
+        ) = collect_hosted_organisation_references(
+            members,
+            organisation_names,
+        )
         for feature in members:
             service_type = local_name(feature.tag)
             if service_type not in AIRSPACE_SERVICE_TYPES:
@@ -6428,6 +6907,26 @@ def main() -> None:
             in table_columns_by_name.get("RunwayCentrelinePoint", set())
             else {}
         )
+        guidance_indicators = (
+            collect_guidance_line_aerodrome_indicators(
+                members,
+                airport_indicators,
+                runway_centreline_indicators,
+            )
+            if "GuidanceLine" in available
+            else {}
+        )
+        guidance_marking_indicators = (
+            collect_guidance_line_marking_aerodrome_indicators(
+                members,
+                guidance_indicators,
+            )
+            if {
+                "GuidanceLineMarkingLine",
+                "GuidanceLineMarkingPolygon",
+            } & available
+            else {}
+        )
         runway_direction_light_system_indicators = (
             collect_runway_direction_light_system_aerodrome_indicators(
                 members, airport_indicators
@@ -6561,6 +7060,10 @@ def main() -> None:
             runway_designators,
             arresting_direction_runways,
             runway_airports,
+            guidance_indicators,
+            guidance_marking_indicators,
+            hosted_organisation_ids,
+            hosted_organisation_names,
         )
         print(f"Processing {total_features} AIXM features...", flush=True)
         for position, feature in enumerate(members, start=1):
@@ -6634,6 +7137,7 @@ def main() -> None:
                 runway_marking_indicators,
                 arresting_direction_runways,
                 runway_airports,
+                guidance_indicators,
             )
             if imported_table is None:
                 report.record_skip(feature_type)
@@ -6664,7 +7168,17 @@ def main() -> None:
                         report.record_skip("VerticalStructurePart")
                         continue
                     part_id = f"{obstacle_id}-part-{index}"
-                    values: dict[str, object] = {"id": part_id, "isPartOf_obstacle": obstacle_id}
+                    values: dict[str, object] = {"id": part_id, "isPartOf": obstacle_id}
+                    obstacle_name = next(
+                        (
+                            scalar_text(child)
+                            for child in time_slice.iter()
+                            if local_name(child.tag) == "name"
+                        ),
+                        None,
+                    )
+                    if obstacle_name:
+                        values["obstacle_name"] = obstacle_name
                     flatten(part, values)
                     normalize_nested_object_temporal_values(time_slice, values)
                     normalize_elevated_surface_values(part, values)
@@ -6707,6 +7221,8 @@ def main() -> None:
                         del part_mapping[source]
                     part_mapping.update(
                         {
+                            f"{parent_base} > name":
+                                "obstacle_name",
                             f"{parent_base} > validTime > TimePeriod > beginPosition":
                                 "startValidity",
                             f"{parent_base} > validTime > TimePeriod > endPosition":
@@ -6726,7 +7242,9 @@ def main() -> None:
                         for key, value in values.items()
                         if key in table_columns(connection, table)
                     }
-                    values.update({"id": part_id, "isPartOf_obstacle": obstacle_id})
+                    values.update({"id": part_id, "isPartOf": obstacle_id})
+                    if obstacle_name:
+                        values["obstacle_name"] = obstacle_name
                     geometry = make_geometry(
                         part, geometries[table][1], geometry_index, owner_state
                     )
@@ -6777,6 +7295,32 @@ def main() -> None:
             assert isinstance(mapping, dict)
             report.record_relationship(
                 str(contribution["type"]), "ApronElement", values, mapping
+            )
+        for contribution in hosted_organisation_contributions:
+            organisation_id = str(contribution["id"])
+            obstacle_id = str(contribution["obstacle"])
+            organisation_name = contribution["organisationName"]
+            values: dict[str, object] = {
+                "id": obstacle_id,
+                "responsibleOrganisation": organisation_id,
+            }
+            if organisation_name:
+                values["responsibleOrganisation_name"] = organisation_name
+            mapping = {
+                "VerticalStructure > timeSlice"
+                " > <TimeSlice> > hostedOrganisation":
+                "responsibleOrganisation",
+            }
+            if organisation_name:
+                mapping["OrganisationAuthority > timeSlice"
+                        " > OrganisationAuthorityTimeSlice > name"] = (
+                    "responsibleOrganisation_name"
+                )
+            report.record_relationship(
+                "OrganisationAuthority",
+                "Obstacle",
+                values,
+                mapping,
             )
         if total_features == 0 or total_features % 100:
             log_progress(
