@@ -6685,6 +6685,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<aixm:lengthAccuracy uom="M">1</aixm:lengthAccuracy>
 					<aixm:nominalWidth uom="M">45.0</aixm:nominalWidth>
 					<aixm:widthAccuracy uom="M">1</aixm:widthAccuracy>
+					<aixm:widthShoulder uom="M">300.0</aixm:widthShoulder>
 					<aixm:lengthStrip uom="M">3320.0</aixm:lengthStrip>
 					<!-- 2920 was changed to 3320, 300m added for DISTHR and another 100 to correct 100m existing shortage-->
 					<!-- Not required by PANS-AIM for mininimum AIP data set -->
