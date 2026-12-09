@@ -9083,9 +9083,11 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<gml:endPosition indeterminatePosition="unknown"/>
 						</gml:TimePeriod>
 					</aixm:featureLifetime>
+					<aixm:type>NORMAL</aixm:type>
 					<aixm:surfaceProperties>
 						<aixm:SurfaceCharacteristics gml:id="ID_APNELEM_ID_191">
 							<aixm:composition>ASPH</aixm:composition>
+							<aixm:preparation>NATURAL</aixm:preparation>
 							<aixm:classPCN>80</aixm:classPCN>
 							<aixm:pavementTypePCN>RIGID</aixm:pavementTypePCN>
 							<aixm:pavementSubgradePCN>B</aixm:pavementSubgradePCN>
@@ -9093,7 +9095,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 							<aixm:evaluationMethodPCN>TECH</aixm:evaluationMethodPCN>
 						</aixm:SurfaceCharacteristics>
 					</aixm:surfaceProperties>
-<aixm:associatedRunway xlink:href="urn:uuid:9e51668f-bf8a-4f5b-ba6e-27087972b9b8"/>
+					<aixm:associatedRunway xlink:href="urn:uuid:9e51668f-bf8a-4f5b-ba6e-27087972b9b8"/>
 					<aixm:extent>
 						<aixm:ElevatedSurface srsName="urn:ogc:def:crs:EPSG::4326" gml:id="ID_166">
 							<gml:patches>
@@ -9113,6 +9115,14 @@ Editorial note: this license is an instance of the BSD license template as provi
 									</gml:exterior>
 								</gml:PolygonPatch>
 							</gml:patches>
+							<aixm:horizontalAccuracy uom="M">50</aixm:horizontalAccuracy>
+							<aixm:elevation uom="M">150</aixm:elevation>
+							<!-- geoidUndulation not required by PANS-AIM -->
+							<aixm:geoidUndulation uom="M">1</aixm:geoidUndulation>
+							<!-- verticalDatum required by PANS-AIM Table A6-2 "Vertical reference system" -->
+							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+							<!-- verticalAccuracy required by PANS-AIM Table A6-2 -->
+							<aixm:verticalAccuracy uom="M">30</aixm:verticalAccuracy>
 						</aixm:ElevatedSurface>
 					</aixm:extent>
 				</aixm:RunwayElementTimeSlice>
@@ -54464,6 +54474,7 @@ Editorial note: this license is an instance of the BSD license template as provi
                     </aixm:element>
 
                     <aixm:position>CL</aixm:position>
+
                     <aixm:associatedRunwayDirection xlink:href="urn:uuid:c8455a6b-9319-4bb7-b797-08e644342d64"/>
                 </aixm:RunwayDirectionLightSystemTimeSlice>
             </aixm:timeSlice>

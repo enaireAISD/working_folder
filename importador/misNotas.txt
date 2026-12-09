@@ -53,10 +53,9 @@ RunwayDirection
 - truebearing changed to number followin Data Catalog and AIXM
 - created threshold, runwayEnd and departureEndOfRunway   followin Data Catalog properties
 
-por aqui
-
 RunwayDirectionLightSystem
 - It contain not only runwaydirection but also rwy lights as per Data Catalog. The name is confussing. Also is has associatedRunwayDirection  for the light systems of the Runway, what to do?
+- For marking is is called RunwayMarking, no direction
 - does ir makes sense it has colour but the light elements do also? To be removed?
 - review category vs position in AIXM
 - for RWY threshold lights I miss the DATA CATALOG Wing bar colour attribute on AGFS
