@@ -60,8 +60,8 @@ RunwayDirectionLightSystem
 - review category vs position in AIXM
 - for RWY threshold lights I miss the DATA CATALOG Wing bar colour attribute on AGFS
 
+RunwayMarking 
+- no link to runway only its designator, RunwayElement is the other way arround. Put both in thw two?
 
-General
-- review all relationships and allways have links
 
 

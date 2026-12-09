@@ -42637,6 +42637,14 @@ Editorial note: this license is an instance of the BSD license template as provi
 											</gml:exterior>
 										</gml:PolygonPatch>
 									</gml:patches>
+									<aixm:horizontalAccuracy uom="M">50</aixm:horizontalAccuracy>
+							<aixm:elevation uom="M">150</aixm:elevation>
+							<!-- geoidUndulation not required by PANS-AIM -->
+							<aixm:geoidUndulation uom="M">1</aixm:geoidUndulation>
+							<!-- verticalDatum required by PANS-AIM Table A6-2 "Vertical reference system" -->
+							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+							<!-- verticalAccuracy required by PANS-AIM Table A6-2 -->
+							<aixm:verticalAccuracy uom="M">30</aixm:verticalAccuracy>
 								</aixm:ElevatedSurface>
 							</aixm:extent_surfaceExtent>
 						</aixm:MarkingElement>
@@ -42672,6 +42680,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 						</aixm:MarkingElement>
 					</aixm:element>
 					<aixm:markingLocation>EDGE</aixm:markingLocation>
+					<aixm:markingICAOStandard>YES</aixm:markingICAOStandard>
 					<aixm:markedRunway xlink:href="urn:uuid:9e51668f-bf8a-4f5b-ba6e-27087972b9b8"/>
 				</aixm:RunwayMarkingTimeSlice>
 			</aixm:timeSlice>

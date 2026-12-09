@@ -2120,6 +2120,7 @@ def normalize_runway_marking_values(
     values: dict[str, object],
 ) -> None:
     """Map AIXM ``markingLocation`` and ``markingICAOStandard`` to AGFS fields."""
+    normalize_elevated_surface_values(element, values)
     time_slice = next(
         (
             candidate
