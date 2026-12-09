@@ -41,16 +41,9 @@ ObstaclePartPoint
 - What to do with height? See https://swim-eurocontrol.atlassian.net/wiki/spaces/ACGOBS/pages/211878328/Vertical+Extent+Elevation+and+Height
 - removed lighting as it is a lightElement linked to the obstacle and added isLigthed
 
-
-
-to do
-
 RunwayCentreLinePoint
 - declared distances as a array in teh schame wich becpnes a string in the GPKG
-I like this approach more that teh one used in unit wich is a string, so fix that and see on other features
-- onRunway_identifier  is not a link
-- in PANS AOM RunwayCentreLinePoint is linked to Runway but on AIXM to RunwayDirection
-- in AIXM it is linked to RunwayDirection but in AGFS I keep it linked to Runway
+- in PANS AOM RunwayCentreLinePoint is linked to Runway but on AIXM to RunwayDirection. In AIXM it is linked to RunwayDirection but in AGFS I keep it linked to Runway
 
 RunwayDirection
 - In AIXM the declared sitances are asociated to RunwayCentreLinePoint wich a think it is more appropiate. To know the DeclaredDistances of teh RWYDirection look for the THR on that Ri¡unway and read teh distance. Propose change to the PANS AIM Data Catalog
@@ -59,13 +52,15 @@ RunwayDirection
 - thresholdToThresholdGradientSlope : removed not in PANS AIM Data Catalog
 - truebearing changed to number followin Data Catalog and AIXM
 - created threshold, runwayEnd and departureEndOfRunway   followin Data Catalog properties
-- I am missing teh slode attributes
+
+por aqui
 
 RunwayDirectionLightSystem
+- It contain not only runwaydirection but also rwy lights as per Data Catalog. The name is confussing. Also is has associatedRunwayDirection  for the light systems of the Runway, what to do?
 - does ir makes sense it has colour but the light elements do also? To be removed?
-- review catery vs position in AIXM
-- it contain on only runwaydirection but also rwy lights as per Data Catalog
-- is has associatedRunwayDirection  for the light systems of teh Runway what to do
+- review category vs position in AIXM
+- for RWY threshold lights I miss the DATA CATALOG Wing bar colour attribute on AGFS
+
 
 General
 - review all relationships and allways have links

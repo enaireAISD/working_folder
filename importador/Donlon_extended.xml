@@ -50728,6 +50728,14 @@ Editorial note: this license is an instance of the BSD license template as provi
                         </gml:TimePeriod>
                     </gml:validTime>
                     <aixm:interpretation>BASELINE</aixm:interpretation>
+										<aixm:sequenceNumber>1</aixm:sequenceNumber>
+										<aixm:correctionNumber>0</aixm:correctionNumber>
+										<aixm:featureLifetime>
+											<gml:TimePeriod gml:id="ID-476d1ae13965a-3">
+												<gml:beginPosition>2009-01-01T00:00:00Z</gml:beginPosition>
+												<gml:endPosition indeterminatePosition="unknown"/>
+											</gml:TimePeriod>
+										</aixm:featureLifetime>
 
                     <!-- RWY 09L EDGE LIGHTS-->
                     <aixm:element>
@@ -51972,6 +51980,7 @@ Editorial note: this license is an instance of the BSD license template as provi
                     </aixm:element>
 
                     <aixm:position>EDGE</aixm:position>
+										<aixm:intensityLevel>LIH</aixm:intensityLevel>
                     <aixm:associatedRunwayDirection xlink:href="urn:uuid:c8455a6b-9319-4bb7-b797-08e644342d64"/>
                 </aixm:RunwayDirectionLightSystemTimeSlice>
             </aixm:timeSlice>
