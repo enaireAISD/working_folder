@@ -2246,6 +2246,81 @@ def normalize_land_and_hold_short_marking_values(
         values["associatedAerodrome_locationIndicatorICAO"] = indicator
 
 
+def normalize_runway_protect_area_values(
+    element: ET.Element,
+    values: dict[str, object],
+    runway_direction_runways: dict[str, str] | None,
+    runway_airports: dict[str, str] | None,
+    airport_indicators: dict[str, str] | None,
+) -> None:
+    """Map RunwayProtectArea type, dimensions and protected direction."""
+    normalize_elevated_surface_values(element, values)
+
+    type_mapping = {
+        "CWY": "CLEARWAY",
+        "SWY": "STOPWAY",
+        "STOPWAY": "STOPWAY",
+        "RESA": "RESA",
+    }
+    type_element = next(
+        (
+            candidate
+            for candidate in element.iter()
+            if local_name(candidate.tag) == "type"
+        ),
+        None,
+    )
+    if type_element is not None:
+        aixm_type = scalar_text(type_element)
+        if aixm_type:
+            values["type"] = type_mapping.get(aixm_type, aixm_type)
+
+    for measurement in ("length", "width"):
+        measurement_element = next(
+            (
+                candidate
+                for candidate in element.iter()
+                if local_name(candidate.tag) == measurement
+            ),
+            None,
+        )
+        if measurement_element is None:
+            continue
+        value = scalar_text(measurement_element)
+        if value is not None:
+            values[f"{measurement}_value"] = value
+        unit = measurement_element.attrib.get("uom")
+        if unit is not None:
+            values[f"{measurement}_uom"] = unit
+
+    direction = next(
+        (
+            element_reference(candidate)
+            for candidate in element.iter()
+            if local_name(candidate.tag) == "protectedRunwayDirection"
+        ),
+        None,
+    )
+    direction_id = reference_value(direction or "")
+    runway_id = (
+        runway_direction_runways.get(direction_id)
+        if direction_id and runway_direction_runways
+        else None
+    )
+    airport_id = (
+        runway_airports.get(reference_value(runway_id or ""))
+        if runway_id and runway_airports
+        else None
+    )
+    indicator = (
+        airport_indicators.get(reference_value(airport_id or ""))
+        if airport_id and airport_indicators
+        else None
+    )
+    if indicator:
+        values["associatedAerodrome_locationIndicatorICAO"] = indicator
+
+
 def normalize_runway_blast_pad_values(
     element: ET.Element,
     values: dict[str, object],
@@ -6160,6 +6235,16 @@ def import_feature(
             runway_airports,
             airport_indicators,
         )
+    if feature_type == "RunwayProtectArea":
+        normalize_runway_protect_area_values(
+            time_slice,
+            values,
+            runway_direction_runways,
+            runway_airports,
+            airport_indicators,
+        )
+    if feature_type == "RunwayProtectAreaLightSystem":
+        normalize_elevated_point_values(time_slice, values)
     if feature_type == "StandMarking":
         context = (stand_marking_contexts or {}).get(feature_id, {})
         if context.get("designator"):
@@ -7077,6 +7162,8 @@ def main() -> None:
             "RunwayMarking",
             "ArrestingGear",
             "RunwayBlastPad",
+            "RunwayProtectArea",
+            "RunwayProtectAreaLightSystem",
         } & available:
             airport_indicators = collect_airport_indicators(members)
         approach_direction_designators: dict[str, str] = {}
@@ -7208,6 +7295,7 @@ def main() -> None:
             collect_runway_direction_runways(members)
             if "RunwayCentrelinePoint" in available
             or "RunwayBlastPad" in available
+            or "RunwayProtectArea" in available
             else {}
         )
         arresting_direction_runways = (
@@ -7223,6 +7311,8 @@ def main() -> None:
                 "RunwayBlastPad",
                 "RunwayMarking",
                 "LandAndHoldShortOperationsMarking",
+                "RunwayProtectArea",
+                "RunwayProtectAreaLightSystem",
             } & available
             else {}
         )

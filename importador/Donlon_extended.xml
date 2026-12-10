@@ -87345,4 +87345,226 @@ Editorial note: this license is an instance of the BSD license template as provi
 			</aixm:timeSlice>
 		</aixm:RunwayBlastPad>
 	</message:hasMember>
+	<message:hasMember>
+		<aixm:RunwayProtectArea gml:id="uuid.rpa-cwy-27r-001">
+			<gml:identifier codeSpace="urn:uuid:">rpa-cwy-27r-001</gml:identifier>
+			<aixm:timeSlice>
+				<aixm:RunwayProtectAreaTimeSlice gml:id="ts-rpa-cwy-27r-001">
+					<gml:validTime>
+						<gml:TimePeriod gml:id="tp-rpa-cwy-27r-001">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</gml:validTime>
+					<aixm:interpretation>BASELINE</aixm:interpretation>
+					<aixm:sequenceNumber>1</aixm:sequenceNumber>
+					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:width uom="M">150</aixm:width>
+					<aixm:length uom="M">300</aixm:length>
+					<aixm:extent>
+						<aixm:ElevatedSurface gml:id="es-rpa-cwy-27r-001" srsName="urn:ogc:def:crs:EPSG::4326">
+							<gml:patches>
+								<gml:PolygonPatch>
+									<gml:exterior>
+										<gml:LinearRing>
+											<gml:posList>
+												52.379126759 -31.917570756
+												52.379393511 -31.913186903
+												52.378052112 -31.912968892
+												52.377785361 -31.917352747
+												52.379126759 -31.917570756
+											</gml:posList>
+										</gml:LinearRing>
+									</gml:exterior>
+								</gml:PolygonPatch>
+							</gml:patches>
+							<aixm:elevation uom="M">16.5</aixm:elevation>
+							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
+							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+						</aixm:ElevatedSurface>
+					</aixm:extent>
+					<aixm:type>CWY</aixm:type>
+					<aixm:protectedRunwayDirection xlink:href="urn:uuid:b802d439-e9f3-49f9-96e1-0153b837e113"/>
+				</aixm:RunwayProtectAreaTimeSlice>
+			</aixm:timeSlice>
+		</aixm:RunwayProtectArea>
+	</message:hasMember>
+	<message:hasMember>
+		<aixm:RunwayProtectArea gml:id="uuid.rpa-swy-27r-001">
+			<gml:identifier codeSpace="urn:uuid:">rpa-swy-27r-001</gml:identifier>
+			<aixm:timeSlice>
+				<aixm:RunwayProtectAreaTimeSlice gml:id="ts-rpa-swy-27r-001">
+					<gml:validTime>
+						<gml:TimePeriod gml:id="tp-rpa-swy-27r-001">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</gml:validTime>
+					<aixm:interpretation>BASELINE</aixm:interpretation>
+					<aixm:sequenceNumber>1</aixm:sequenceNumber>
+					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:width uom="M">45</aixm:width>
+					<aixm:length uom="M">150</aixm:length>
+					<aixm:extent>
+						<aixm:ElevatedSurface gml:id="es-rpa-swy-27r-001" srsName="urn:ogc:def:crs:EPSG::4326">
+							<gml:patches>
+								<gml:PolygonPatch>
+									<gml:exterior>
+										<gml:LinearRing>
+											<gml:posList>
+												52.378657270 -31.917494452
+												52.378790666 -31.915302531
+												52.378388246 -31.915237128
+												52.378254850 -31.917429049
+												52.378657270 -31.917494452
+											</gml:posList>
+										</gml:LinearRing>
+									</gml:exterior>
+								</gml:PolygonPatch>
+							</gml:patches>
+							<aixm:elevation uom="M">16.5</aixm:elevation>
+							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
+							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+						</aixm:ElevatedSurface>
+					</aixm:extent>
+					<aixm:type>STOPWAY</aixm:type>
+					<aixm:protectedRunwayDirection xlink:href="urn:uuid:b802d439-e9f3-49f9-96e1-0153b837e113"/>
+				</aixm:RunwayProtectAreaTimeSlice>
+			</aixm:timeSlice>
+		</aixm:RunwayProtectArea>
+	</message:hasMember>
+	<message:hasMember>
+		<aixm:RunwayProtectArea gml:id="uuid.rpa-resa-27r-001">
+			<gml:identifier codeSpace="urn:uuid:">rpa-resa-27r-001</gml:identifier>
+			<aixm:timeSlice>
+				<aixm:RunwayProtectAreaTimeSlice gml:id="ts-rpa-resa-27r-001">
+					<gml:validTime>
+						<gml:TimePeriod gml:id="tp-rpa-resa-27r-001">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</gml:validTime>
+					<aixm:interpretation>BASELINE</aixm:interpretation>
+					<aixm:sequenceNumber>1</aixm:sequenceNumber>
+					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:width uom="M">150</aixm:width>
+					<aixm:length uom="M">240</aixm:length>
+					<aixm:extent>
+						<aixm:ElevatedSurface gml:id="es-rpa-resa-27r-001" srsName="urn:ogc:def:crs:EPSG::4326">
+							<gml:patches>
+								<gml:PolygonPatch>
+									<gml:exterior>
+										<gml:LinearRing>
+											<gml:posList>
+												52.379126759 -31.917570756
+												52.379340174 -31.914063678
+												52.377998775 -31.913845668
+												52.377785361 -31.917352747
+												52.379126759 -31.917570756
+											</gml:posList>
+										</gml:LinearRing>
+									</gml:exterior>
+								</gml:PolygonPatch>
+							</gml:patches>
+							<aixm:elevation uom="M">16.5</aixm:elevation>
+							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
+							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+						</aixm:ElevatedSurface>
+					</aixm:extent>
+					<aixm:type>RESA</aixm:type>
+					<aixm:protectedRunwayDirection xlink:href="urn:uuid:b802d439-e9f3-49f9-96e1-0153b837e113"/>
+				</aixm:RunwayProtectAreaTimeSlice>
+			</aixm:timeSlice>
+		</aixm:RunwayProtectArea>
+	</message:hasMember>
+	<message:hasMember>
+		<aixm:RunwayProtectAreaLightSystem gml:id="uuid.rpa-lights-cwy-27r-001">
+			<gml:identifier codeSpace="urn:uuid:">rpa-lights-cwy-27r-001</gml:identifier>
+			<aixm:timeSlice>
+				<aixm:RunwayProtectAreaLightSystemTimeSlice gml:id="ts-rpa-lights-cwy-27r-001">
+					<gml:validTime>
+						<gml:TimePeriod gml:id="tp-rpa-lights-cwy-27r-001"><gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition><gml:endPosition indeterminatePosition="unknown"/></gml:TimePeriod>
+					</gml:validTime>
+					<aixm:interpretation>BASELINE</aixm:interpretation>
+					<aixm:sequenceNumber>1</aixm:sequenceNumber>
+					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:intensityLevel>LIH</aixm:intensityLevel>
+					<aixm:colour>WHITE</aixm:colour>
+					<aixm:element>
+						<aixm:LightElement gml:id="le-rpa-cwy-27r-001">
+							<aixm:colour>WHITE</aixm:colour>
+							<aixm:type>FLOOD</aixm:type>
+							<aixm:location>
+								<aixm:ElevatedPoint gml:id="ep-rpa-cwy-27r-001" srsName="urn:ogc:def:crs:EPSG::4326">
+									<gml:pos>52.378589456 -31.915269830</gml:pos>
+								</aixm:ElevatedPoint>
+							</aixm:location>
+						</aixm:LightElement>
+					</aixm:element>
+					<aixm:position>END</aixm:position>
+					<aixm:lightedArea xlink:href="urn:uuid:rpa-cwy-27r-001"/>
+				</aixm:RunwayProtectAreaLightSystemTimeSlice>
+			</aixm:timeSlice>
+		</aixm:RunwayProtectAreaLightSystem>
+	</message:hasMember>
+	<message:hasMember>
+		<aixm:RunwayProtectAreaLightSystem gml:id="uuid.rpa-lights-swy-27r-001">
+			<gml:identifier codeSpace="urn:uuid:">rpa-lights-swy-27r-001</gml:identifier>
+			<aixm:timeSlice>
+				<aixm:RunwayProtectAreaLightSystemTimeSlice gml:id="ts-rpa-lights-swy-27r-001">
+					<gml:validTime>
+						<gml:TimePeriod gml:id="tp-rpa-lights-swy-27r-001"><gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition><gml:endPosition indeterminatePosition="unknown"/></gml:TimePeriod>
+					</gml:validTime>
+					<aixm:interpretation>BASELINE</aixm:interpretation>
+					<aixm:sequenceNumber>1</aixm:sequenceNumber>
+					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:intensityLevel>LIH</aixm:intensityLevel>
+					<aixm:colour>WHITE</aixm:colour>
+					<aixm:element>
+						<aixm:LightElement gml:id="le-rpa-swy-27r-001">
+							<aixm:colour>WHITE</aixm:colour>
+							<aixm:type>FLOOD</aixm:type>
+							<aixm:location>
+								<aixm:ElevatedPoint gml:id="ep-rpa-swy-27r-001" srsName="urn:ogc:def:crs:EPSG::4326">
+									<gml:pos>52.378522763 -31.916365791</gml:pos>
+								</aixm:ElevatedPoint>
+							</aixm:location>
+						</aixm:LightElement>
+					</aixm:element>
+					<aixm:position>END</aixm:position>
+					<aixm:lightedArea xlink:href="urn:uuid:rpa-swy-27r-001"/>
+				</aixm:RunwayProtectAreaLightSystemTimeSlice>
+			</aixm:timeSlice>
+		</aixm:RunwayProtectAreaLightSystem>
+	</message:hasMember>
+	<message:hasMember>
+		<aixm:RunwayProtectAreaLightSystem gml:id="uuid.rpa-lights-resa-27r-001">
+			<gml:identifier codeSpace="urn:uuid:">rpa-lights-resa-27r-001</gml:identifier>
+			<aixm:timeSlice>
+				<aixm:RunwayProtectAreaLightSystemTimeSlice gml:id="ts-rpa-lights-resa-27r-001">
+					<gml:validTime>
+						<gml:TimePeriod gml:id="tp-rpa-lights-resa-27r-001"><gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition><gml:endPosition indeterminatePosition="unknown"/></gml:TimePeriod>
+					</gml:validTime>
+					<aixm:interpretation>BASELINE</aixm:interpretation>
+					<aixm:sequenceNumber>1</aixm:sequenceNumber>
+					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:intensityLevel>LIH</aixm:intensityLevel>
+					<aixm:colour>WHITE</aixm:colour>
+					<aixm:element>
+						<aixm:LightElement gml:id="le-rpa-resa-27r-001">
+							<aixm:colour>WHITE</aixm:colour>
+							<aixm:type>FLOOD</aixm:type>
+							<aixm:location>
+								<aixm:ElevatedPoint gml:id="ep-rpa-resa-27r-001" srsName="urn:ogc:def:crs:EPSG::4326">
+									<gml:pos>52.378562780 -31.915708215</gml:pos>
+								</aixm:ElevatedPoint>
+							</aixm:location>
+						</aixm:LightElement>
+					</aixm:element>
+					<aixm:position>END</aixm:position>
+					<aixm:lightedArea xlink:href="urn:uuid:rpa-resa-27r-001"/>
+				</aixm:RunwayProtectAreaLightSystemTimeSlice>
+			</aixm:timeSlice>
+		</aixm:RunwayProtectAreaLightSystem>
+	</message:hasMember>
 </message:AIXMBasicMessage>
