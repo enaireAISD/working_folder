@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sqlite3
 import sys
 import time
@@ -143,6 +144,11 @@ APPROACH_LIGHTING_SERVED_DIRECTION_SOURCE_PATH = (
 APPROACH_LIGHTING_AERODROME_SOURCE_PATH = (
     "ApproachLightingSystem > timeSlice > ApproachLightingSystemTimeSlice"
     " > servedRunwayDirection > RunwayDirection > usedRunway > Runway"
+    " > associatedAirportHeliport > AirportHeliport > locationIndicatorICAO"
+)
+RUNWAY_BLAST_PAD_SOURCE_PATH = (
+    "RunwayBlastPad > timeSlice > RunwayBlastPadTimeSlice"
+    " > usedRunwayDirection > RunwayDirection > usedRunway > Runway"
     " > associatedAirportHeliport > AirportHeliport > locationIndicatorICAO"
 )
 # RunwayDirection links to centreline points by the point's onRunway reference
@@ -2115,6 +2121,170 @@ def normalize_guidance_line_marking_values(
             values["guidanceLineMarking_style"] = value
 
 
+def normalize_runway_blast_pad_values(
+    element: ET.Element,
+    values: dict[str, object],
+    runway_direction_runways: dict[str, str] | None,
+    runway_airports: dict[str, str] | None,
+    airport_indicators: dict[str, str] | None,
+) -> None:
+    """Map RunwayBlastPad.usedRunwayDirection and its aerodrome."""
+    direction_id = next(
+        (
+            element_reference(candidate)
+            for candidate in element.iter()
+            if local_name(candidate.tag) == "usedRunwayDirection"
+        ),
+        None,
+    )
+    if direction_id:
+        direction_id = reference_value(direction_id)
+        values["usedRunwayDirection_identifier"] = direction_id
+        runway_id = (
+            runway_direction_runways.get(direction_id)
+            if runway_direction_runways
+            else None
+        )
+        airport_id = (
+            runway_airports.get(reference_value(runway_id or ""))
+            if runway_id and runway_airports
+            else None
+        )
+        indicator = (
+            airport_indicators.get(reference_value(airport_id or ""))
+            if airport_id and airport_indicators
+            else None
+        )
+        if indicator:
+            values["associatedAerodrome_locationIndicatorICAO"] = indicator
+
+
+def normalize_land_and_hold_short_marking_values(
+    element: ET.Element,
+    values: dict[str, object],
+    runway_designators: dict[str, str] | None,
+    runway_airports: dict[str, str] | None,
+    airport_indicators: dict[str, str] | None,
+) -> None:
+    """Map LAHSO runway/protected-runway references and aerodrome."""
+    lahso_type = next(
+        (
+            scalar_text(candidate)
+            for candidate in element.iter()
+            if local_name(candidate.tag) == "lahsoType"
+        ),
+        None,
+    )
+    if lahso_type is None:
+        for candidate in element.iter():
+            if local_name(candidate.tag) == "note":
+                note_text = scalar_text(candidate) or ""
+                type_match = re.search(r"\btype=([A-Z_]+)", note_text)
+                if type_match:
+                    lahso_type = type_match.group(1)
+                    break
+    lahso_type_mapping = {
+        "RUNWAY": "RUNWAY_PROTECTION_MARKING",
+    }
+    if lahso_type:
+        values["lahsoType"] = lahso_type_mapping.get(lahso_type, lahso_type)
+
+    protected_runway = None
+    for candidate in element.iter():
+        if local_name(candidate.tag) == "note":
+            note_text = scalar_text(candidate) or ""
+            protected_match = re.search(
+                r"protectedRunway=(urn:uuid:[0-9a-z-]+)",
+                note_text,
+                re.IGNORECASE,
+            )
+            if protected_match:
+                protected_runway = protected_match.group(1)
+                break
+
+    marked_runway = next(
+        (
+            element_reference(candidate)
+            for candidate in element.iter()
+            if local_name(candidate.tag) == "markedRunway"
+        ),
+        None,
+    )
+    marked_runway = reference_value(marked_runway or "")
+    if marked_runway and runway_designators:
+        designator = runway_designators.get(marked_runway)
+        if designator:
+            values["markedRunway_designator"] = designator
+
+    if protected_runway is None:
+        protected_runway = next(
+            (
+                element_reference(candidate)
+                for candidate in element.iter()
+                if local_name(candidate.tag) == "protectedRunway"
+            ),
+            None,
+        )
+    protected_runway = reference_value(protected_runway or "")
+    if protected_runway and runway_designators:
+        designator = runway_designators.get(protected_runway)
+        if designator:
+            values["protectedRunway_designator"] = designator
+
+    runway_id = marked_runway or protected_runway
+    airport_id = (
+        runway_airports.get(reference_value(runway_id))
+        if runway_id and runway_airports
+        else None
+    )
+    indicator = (
+        airport_indicators.get(reference_value(airport_id or ""))
+        if airport_id and airport_indicators
+        else None
+    )
+    if indicator:
+        values["associatedAerodrome_locationIndicatorICAO"] = indicator
+
+
+def normalize_runway_blast_pad_values(
+    element: ET.Element,
+    values: dict[str, object],
+    runway_direction_runways: dict[str, str] | None,
+    runway_airports: dict[str, str] | None,
+    airport_indicators: dict[str, str] | None,
+) -> None:
+    """Map RunwayBlastPad usedRunwayDirection and derived aerodrome."""
+    normalize_elevated_surface_values(element, values)
+    direction_id = next(
+        (
+            element_reference(candidate)
+            for candidate in element.iter()
+            if local_name(candidate.tag) == "usedRunwayDirection"
+        ),
+        None,
+    )
+    if direction_id:
+        direction_id = reference_value(direction_id)
+        values["usedRunwayDirection_identifier"] = direction_id
+        runway_id = (
+            runway_direction_runways.get(direction_id)
+            if runway_direction_runways
+            else None
+        )
+        airport_id = (
+            runway_airports.get(reference_value(runway_id or ""))
+            if runway_id and runway_airports
+            else None
+        )
+        indicator = (
+            airport_indicators.get(reference_value(airport_id or ""))
+            if airport_id and airport_indicators
+            else None
+        )
+        if indicator:
+            values["associatedAerodrome_locationIndicatorICAO"] = indicator
+
+
 def normalize_runway_marking_values(
     element: ET.Element,
     values: dict[str, object],
@@ -3999,6 +4169,20 @@ def target_table(
                 table = "GuidanceLineMarkingLine"
                 return table if table in available else None
         return None
+    if feature_type == "LandAndHoldShortOperationsMarking":
+        table = "LandAndHoldShortOperationsMarking"
+        return table if table in available else None
+    if feature_type == "RunwayMarking" and feature is not None:
+        if any(
+            local_name(candidate.tag) == "markingLocation"
+            and scalar_text(candidate) == "OTHER:LAHSO"
+            for candidate in feature.iter()
+        ):
+            table = "LandAndHoldShortOperationsMarking"
+            return table if table in available else None
+    if feature_type == "RunwayBlastPad":
+        table = "RunwayBlastPad"
+        return table if table in available else None
     if feature_type == "ArrestingGear":
         if feature is not None:
             for candidate in feature.iter():
@@ -5949,7 +6133,33 @@ def import_feature(
         if indicator:
             values["associatedAerodrome_locationIndicatorICAO"] = indicator
     if feature_type == "RunwayMarking":
-        normalize_runway_marking_values(time_slice, values)
+        if table == "LandAndHoldShortOperationsMarking":
+            normalize_land_and_hold_short_marking_values(
+                time_slice,
+                values,
+                runway_designators,
+                runway_airports,
+                airport_indicators,
+            )
+        else:
+            normalize_runway_marking_values(time_slice, values)
+    if feature_type == "LandAndHoldShortOperationsMarking":
+        normalize_land_and_hold_short_marking_values(
+            time_slice,
+            values,
+            runway_designators,
+            runway_airports,
+            airport_indicators,
+        )
+    if feature_type == "RunwayBlastPad":
+        normalize_elevated_surface_values(time_slice, values)
+        normalize_runway_blast_pad_values(
+            time_slice,
+            values,
+            runway_direction_runways,
+            runway_airports,
+            airport_indicators,
+        )
     if feature_type == "StandMarking":
         context = (stand_marking_contexts or {}).get(feature_id, {})
         if context.get("designator"):
@@ -6357,6 +6567,18 @@ def import_feature(
             "|connectedStand|connectedRunwayCentrelinePoint"
             " > AirportHeliport > locationIndicatorICAO"
         ] = guidance_aerodrome_column
+    if feature_type == "RunwayBlastPad" and (
+        "associatedAerodrome_locationIndicatorICAO" in values
+    ):
+        mapping[RUNWAY_BLAST_PAD_SOURCE_PATH] = (
+            "associatedAerodrome_locationIndicatorICAO"
+        )
+    if feature_type == "RunwayBlastPad" and "usedRunwayDirection_identifier" in values:
+        mapping[
+            "RunwayBlastPad > timeSlice"
+            " > RunwayBlastPadTimeSlice"
+            " > usedRunwayDirection"
+        ] = "usedRunwayDirection_identifier"
     if apron_supply_service_column:
         mapping[APRON_SUPPLY_SERVICE_SOURCE_PATH] = apron_supply_service_column
     if feature_type == "StandMarking":
@@ -6854,6 +7076,7 @@ def main() -> None:
             "RunwayDirectionLightSystem",
             "RunwayMarking",
             "ArrestingGear",
+            "RunwayBlastPad",
         } & available:
             airport_indicators = collect_airport_indicators(members)
         approach_direction_designators: dict[str, str] = {}
@@ -6984,6 +7207,7 @@ def main() -> None:
         runway_direction_runways = (
             collect_runway_direction_runways(members)
             if "RunwayCentrelinePoint" in available
+            or "RunwayBlastPad" in available
             else {}
         )
         arresting_direction_runways = (
@@ -6993,7 +7217,13 @@ def main() -> None:
         )
         runway_airports = (
             collect_runway_airports(members)
-            if {"ArrestingGearPolygon", "ArrestingGearLineString"} & available
+            if {
+                "ArrestingGearPolygon",
+                "ArrestingGearLineString",
+                "RunwayBlastPad",
+                "RunwayMarking",
+                "LandAndHoldShortOperationsMarking",
+            } & available
             else {}
         )
         reported_apron_ids = {
