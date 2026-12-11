@@ -87243,9 +87243,11 @@ Editorial note: this license is an instance of the BSD license template as provi
 									<gml:posList>52.377987 -31.921822 52.378388 -31.921888</gml:posList>
 								</gml:LineStringSegment>
 							</gml:segments>
+							<aixm:horizontalAccuracy uom="M">2.5</aixm:horizontalAccuracy>
 							<aixm:elevation uom="M">16.5</aixm:elevation>
 							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
 							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+							<aixm:verticalAccuracy uom="M">1</aixm:verticalAccuracy>
 						</aixm:ElevatedCurve>
 					</aixm:extent_curveExtent>
 				</aixm:ArrestingGearTimeSlice>
@@ -87266,6 +87268,12 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<aixm:interpretation>BASELINE</aixm:interpretation>
 					<aixm:sequenceNumber>1</aixm:sequenceNumber>
 					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:featureLifetime>
+						<gml:TimePeriod gml:id="FLT_LAHSO_001">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</aixm:featureLifetime>
 					<aixm:markingICAOStandard>YES</aixm:markingICAOStandard>
 					<aixm:condition>GOOD</aixm:condition>
 					<aixm:element>
@@ -87279,9 +87287,11 @@ Editorial note: this license is an instance of the BSD license template as provi
 											<gml:posList>52.376067043 -31.959913553 52.375664651 -31.959847695</gml:posList>
 										</gml:LineStringSegment>
 									</gml:segments>
+									<aixm:horizontalAccuracy uom="M">2.5</aixm:horizontalAccuracy>
 									<aixm:elevation uom="M">30.0</aixm:elevation>
 									<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
 									<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+									<aixm:verticalAccuracy uom="M">1</aixm:verticalAccuracy>
 								</aixm:ElevatedCurve>
 							</aixm:extent_curveExtent>
 						</aixm:MarkingElement>
@@ -87291,7 +87301,7 @@ Editorial note: this license is an instance of the BSD license template as provi
 									<aixm:purpose>OTHER:LAHSO</aixm:purpose>
 									<aixm:translatedNote>
 										<aixm:LinguisticNote gml:id="ln-lahso-001">
-											<aixm:note lang="eng">LAHSO type=RUNWAY; holdingSide=LEFT; protectedRunway=urn:uuid:4428d037-1cdf-433a-9bfa-d0857aaf448a</aixm:note>
+											<aixm:note lang="eng">LAHSO type=RUNWAY; holdingSide=LEFT; protectedRunway=urn:uuid:4428d037-1cdf-433a-9bfa-d0857aaf448a;protectedTaxiway=urn:uuid:82b7e50a-6c64-4b4b-99a0-697c558960ca</aixm:note>
 										</aixm:LinguisticNote>
 									</aixm:translatedNote>
 							</aixm:Note>

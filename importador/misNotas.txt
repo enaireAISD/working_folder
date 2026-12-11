@@ -61,7 +61,8 @@ RunwayDirectionLightSystem
 - for RWY threshold lights I miss the DATA CATALOG Wing bar colour attribute on AGFS
 
 RunwayMarking 
-- no link to runway only its designator, RunwayElement is the other way arround. Put both in thw two?
+- no link to runway only its designator, RunwayElement is the other way arround. Put both in the two?
 
-
+WIP
+RunwayBlastPad, RunwayProtectArea, RunwayProtectAreaLighthing
 

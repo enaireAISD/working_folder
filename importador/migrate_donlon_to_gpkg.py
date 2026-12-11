@@ -2163,6 +2163,7 @@ def normalize_land_and_hold_short_marking_values(
     element: ET.Element,
     values: dict[str, object],
     runway_designators: dict[str, str] | None,
+    taxiway_designators: dict[str, str] | None,
     runway_airports: dict[str, str] | None,
     airport_indicators: dict[str, str] | None,
 ) -> None:
@@ -2230,6 +2231,33 @@ def normalize_land_and_hold_short_marking_values(
         designator = runway_designators.get(protected_runway)
         if designator:
             values["protectedRunway_designator"] = designator
+
+    protected_taxiway = None
+    for candidate in element.iter():
+        if local_name(candidate.tag) == "note":
+            note_text = scalar_text(candidate) or ""
+            protected_match = re.search(
+                r"protectedTaxiway=(urn:uuid:[0-9a-z-]+)",
+                note_text,
+                re.IGNORECASE,
+            )
+            if protected_match:
+                protected_taxiway = protected_match.group(1)
+                break
+    if protected_taxiway is None:
+        protected_taxiway = next(
+            (
+                element_reference(candidate)
+                for candidate in element.iter()
+                if local_name(candidate.tag) == "protectedTaxiway"
+            ),
+            None,
+        )
+    protected_taxiway = reference_value(protected_taxiway or "")
+    if protected_taxiway and taxiway_designators:
+        designator = taxiway_designators.get(protected_taxiway)
+        if designator:
+            values["protectedTaxiway_designator"] = designator
 
     runway_id = marked_runway or protected_runway
     airport_id = (
@@ -4588,6 +4616,32 @@ def apply_runway_element_aerodrome_reference(
     return column
 
 
+def collect_taxiway_designators(members: list[ET.Element]) -> dict[str, str]:
+    """Index Taxiway designators by Taxiway UUID."""
+    designators: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "Taxiway":
+            continue
+        feature_id = reference_value(feature_identifier(feature) or "")
+        if not feature_id:
+            continue
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        designator = next(
+            (
+                scalar_text(element)
+                for element in time_slice.iter()
+                if local_name(element.tag) == "designator"
+            ),
+            None,
+        )
+        if designator:
+            designators[feature_id] = designator
+    return designators
+
+
 def collect_runway_designators(members: list[ET.Element]) -> dict[str, str]:
     """Index Runway designators by Runway UUID."""
     designators: dict[str, str] = {}
@@ -6064,6 +6118,7 @@ def import_feature(
     runway_designators: dict[str, str] | None = None,
     runway_direction_points: dict[str, dict[str, str]] | None = None,
     runway_direction_runways: dict[str, str] | None = None,
+    taxiway_designators: dict[str, str] | None = None,
     runway_direction_light_system_indicators: dict[str, str] | None = None,
     approach_direction_designators: dict[str, str] | None = None,
     approach_aerodrome_indicators: dict[str, str] | None = None,
@@ -6213,6 +6268,7 @@ def import_feature(
                 time_slice,
                 values,
                 runway_designators,
+                taxiway_designators,
                 runway_airports,
                 airport_indicators,
             )
@@ -6223,6 +6279,7 @@ def import_feature(
             time_slice,
             values,
             runway_designators,
+            taxiway_designators,
             runway_airports,
             airport_indicators,
         )
@@ -7268,6 +7325,14 @@ def main() -> None:
             )
             else {}
         )
+        taxiway_designators = (
+            collect_taxiway_designators(members)
+            if "protectedTaxiway_designator"
+            in table_columns_by_name.get(
+                "LandAndHoldShortOperationsMarking", set()
+            )
+            else {}
+        )
         runway_marking_designators = (
             collect_runway_marking_designators(members, runway_designators)
             if "RunwayMarking" in available
@@ -7450,6 +7515,7 @@ def main() -> None:
                 runway_designators,
                 runway_direction_points,
                 runway_direction_runways,
+                taxiway_designators,
                 runway_direction_light_system_indicators,
                 approach_direction_designators,
                 approach_aerodrome_indicators,
