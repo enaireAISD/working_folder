@@ -87326,6 +87326,12 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<aixm:interpretation>BASELINE</aixm:interpretation>
 					<aixm:sequenceNumber>1</aixm:sequenceNumber>
 					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:featureLifetime>
+						<gml:TimePeriod gml:id="FLT_AG_42">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</aixm:featureLifetime>
 					<aixm:length uom="M">60.0</aixm:length>
 					<aixm:status>NORMAL</aixm:status>
 					<aixm:usedRunwayDirection xlink:href="urn:uuid:b802d439-e9f3-49f9-96e1-0153b837e113"/>
@@ -87346,9 +87352,11 @@ Editorial note: this license is an instance of the BSD license template as provi
 									</gml:exterior>
 								</gml:PolygonPatch>
 							</gml:patches>
+							<aixm:horizontalAccuracy uom="M">2.5</aixm:horizontalAccuracy>
 							<aixm:elevation uom="M">16.5</aixm:elevation>
 							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
 							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+							<aixm:verticalAccuracy uom="M">1</aixm:verticalAccuracy>
 						</aixm:ElevatedSurface>
 					</aixm:extent>
 				</aixm:RunwayBlastPadTimeSlice>
