@@ -1,0 +1,46 @@
+{
+    "$id": "https://localhost:8080/agfs/schemas/1.0/RunwayDirectionLightSystem",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "RunwayDirectionLightSystem FeatureCollection",
+    "description": "The lighting system provided for a landing and take-off direction, including the stopway lights.",
+    "type": "object",
+    "allOf": [ { "$ref": "https://geojson.org/schema/FeatureCollection.json" } ],
+    "properties": {
+        "features": {
+            "type": "array",
+            "items": {
+                "allOf": [ { "$ref": "https://geojson.org/schema/Feature.json" } ],
+                "title": "RunwayDirectionLightSystem Feature",
+                "properties": {
+                    "id": { "type": "string", "description": "Globally unique identifier of the feature. This identifier SHALL be used as target of cross-collection references." },
+                    "geometry": { "type": "object", "properties": { "type": { "const": "Point" } } },
+                    "properties": {
+                        "type": "object",
+                        "properties": {
+                            "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
+                            "associatedRunwayDirection": {    
+                                "title": "Runway Direction associated to the light system",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "RunwayDirection",
+                                "type": "string"
+                            },
+                            "category": { "type": "string", "enum": [ "EDGE", "IN-RWY", "STATUS" ] },
+                            "colour": { "type": "string", "enum": [ "AMBER", "BLACK", "BLUE", "BROWN", "GREEN", "GREY", "LIGHT_GREY", "MAGENTA", "ORANGE", "PINK", "PURPLE", "RED", "VIOLET", "WHITE", "YELLOW" ] },
+                            "intensityLevel": { "type": "string", "enum": [ "LIH", "LIL", "LIL_LIH", "LIM", "PREDETERMINED" ] },
+                            "length": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "spacing": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "type": { "type": "string", "enum": [ "LAHSO", "RCLS", "TAXIWAY_CENTERLINE_LEAD_OFF_LIGHTS", "TAXIWAY_CENTERLINE_LEAD_ON_LIGHTS", "TDZL", "POSITION_LIGHT", "RUNWAY_INTERSECTION_LIGHT", "TAKEOFF_HOLD_LIGHT" ] },
+                            "startValidity": { "type": "string", "format": "date-time" },
+                            "endValidity": { "type": "string", "format": "date-time" },
+                            "startEntityLifetime": { "type": "string", "format": "date-time" },
+                            "endEntityLifetime": { "type": "string", "format": "date-time" },
+                            "interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
+                            "lastRevision": { "type": "string", "format": "date-time" },
+                            "source": { "type": "string" }                            
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

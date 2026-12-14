@@ -1,0 +1,72 @@
+{
+    "$id": "https://localhost:8080/agfs/schemas/1.0/SpecialActivityAirspace",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "SpecialActivityAirspace FeatureCollection",
+    "description": "A defined three dimensional region of space relevant to air traffic.",
+    "type": "object",
+    "allOf": [ { "$ref": "https://geojson.org/schema/FeatureCollection.json" } ],  
+    "properties": {
+        "features": {
+            "type": "array",
+            "items": {
+                "allOf": [ { "$ref": "https://geojson.org/schema/Feature.json" } ],
+                "title": "SAA feature",
+                "properties": {
+                    "id": { "type": "string", "description": "Globally unique identifier of the feature. This identifier SHALL be used as target of cross-collection references." },
+                    "geometry": { "type": "object", "properties": { "type": { "const": "Polygon" } } },
+                    "properties": {
+                        "type": "object",
+                        "properties": {
+                            "type": { "type": "string", "enum": [ "ADIZ", "P", "D", "MTR", "R", "TRA", "TSA" ] },
+                            "designator": { "type": "string" },
+                            "name": { "type": "string" },
+                            "locationIndicatorICAO": { "type": "string" },
+                            "activationNotes": { "type": "string" },
+                            "activation_activity": { "type": "string", "enum": [ "ACCIDENT", "AD_TFC", "AERIAL_WORK", "AEROBATICS", "AIR_DROP", "AIR_GUN", "AIR_TRAFFIC_CONTROL_ASSIGNED_AIRSPACE", "AIRSHOW", "ALASKA_DEFENSE", "ANTI_HAIL", "ARTILLERY", "ATS", "BALLOON", "BIRD", "BIRD_MIGRATION", "BLASTING", "CHEMICAL", "CANADIAN_ADVISORY_AREA", "CONTROLLED_FIRING", "CROP_DUSTING", "EXERCISE", "FAUNA", "FLIGHT_RESTRICTED_ZONE", "FIRE_FIGHTING", "FIREWORK", "GAS", "GLIDING", "HANGGLIDING", "HELI_TFC", "HI_LIGHT", "HI_RADIO", "JET_CLIMBING", "LASER", "MILOPS", "MISSILES", "NATURE", "NAVAL_EXERCISE", "NO_NOISE", "NUCLEAR", "OIL", "PARACHUTE", "PARAGLIDER", "POPULATION", "PROCEDURE", "RADIOSONDE", "REFINERY", "REFUEL", "SHOOTING", "SPACE_FLIGHT", "SPECIAL_ACTIVITY_AIRSPACE", "SPECIAL_FLIGHT_RULE_AREA", "SPECIAL_PROJECT", "SPECIAL_USE_AIRSPACE", "SPORT", "VIP_PRES", "TECHNICAL", "TEMPORARY_FLIGHT_RESTRICTIONS", "TOWING", "TRAINING", "VIP_VICE", "UAS", "ULM", "VIP", "WATER_BLASTING" ] },
+                            "upperLimit": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] }, "specialHeightValue": { "type": "string", "enum": [ "CEILING", "FLOOR", "GND", "UNL" ] }, "verticalReference": { "type": "string", "enum": [ "MSL", "SFC", "STD", "WGS84" ] } } },
+                            "lowerLimit": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] }, "specialHeightValue": { "type": "string", "enum": [ "CEILING", "FLOOR", "GND", "UNL" ] }, "verticalReference": { "type": "string", "enum": [ "MSL", "SFC", "STD", "WGS84" ] } } },                    
+                            "riskOfInterception": { "type": "string" },
+                            "activationPointOfContact": { "type": "string" },
+                            "ATSUnitID": {
+                                "title": "ATS Unit responsible for the airspace",
+                                "x-ogc-role": "reference",
+                                "x-ogc-collectionId": "ATSUnit",
+                                "type": "string"
+                            },
+                            "startValidity": { "type": "string", "format": "date-time" },
+                            "endValidity": { "type": "string", "format": "date-time" },
+                            "startEntityLifetime": { "type": "string", "format": "date-time" },
+                            "endEntityLifetime": { "type": "string", "format": "date-time" },
+                            "interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
+                            "lastRevision": { "type": "string", "format": "date-time" },
+                            "source": { "type": "string" },                            
+                            "timesheet": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "day": { "type": "string" },
+                                        "daylightSavingAdjust": { "type": "boolean" },
+                                        "dayTil": { "type": "string" },
+                                        "endDate": { "type": "string", "format": "date" },
+                                        "endEvent": { "type": "string" },
+                                        "endEventInterpretation": { "type": "string" },
+                                        "endTime": { "type": "string" },
+                                        "endTimeRelativeEvent": { "type": "string" },
+                                        "isExcluded": { "type": "boolean" },
+                                        "startDate": { "type": "string", "format": "date" },
+                                        "startEvent": { "type": "string" },
+                                        "startEventInterpretation": { "type": "string" },
+                                        "startTime": { "type": "string" },
+                                        "startTimeRelativeEvent": { "type": "string" },
+                                        "timeReference": { "type": "string" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }    
+}

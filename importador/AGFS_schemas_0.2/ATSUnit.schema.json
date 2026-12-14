@@ -1,0 +1,60 @@
+{
+    "$id": "https://localhost:8080/agfs/schemas/1.0/ATSUnit",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "ATSUnit FeatureCollection",
+    "description": "A generic term referring to all types of entities providing all types of ATM related services.",
+    "type": "object",
+    "allOf": [  { "$ref": "https://geojson.org/schema/FeatureCollection.json" }],
+        "properties": {
+        "features": {
+            "type": "array",
+            "items": {
+                "allOf": [ { "$ref": "https://geojson.org/schema/Feature.json" } ],
+                "title": "ATSUnit feature",
+                "properties": {
+                    "id": { "type": "string", "description": "Globally unique identifier of the feature. This identifier SHALL be used as target of cross-collection references." },
+                    "geometry": { "const": null },
+                    "properties": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string" },
+                            "service_callSign": { "type": "string" },
+                            "service_language": { "type": "string", "enum": [ "Afrikaans", "Albanian", "Arabic", "Basque", "Belarusian", "Bulgarian", "Catalan", "Chinese", "Croatian", "Czech", "Danish", "Dutch", "English", "Estonian", "Faeroese", "French", "French(Canadian)", "Finnish", "German", "Greek", "Hawaian", "Hebrew", "Hungarian", "Icelandic", "Indonesian", "Italian", "Japanese", "Korean", "Latvian", "Lithuanian", "Malaysian", "Norwegian", "Polish", "Portuguese", "Romanian", "Russian", "Serbian", "Slovak", "Slovenian", "Spanish", "Swahili", "Swedish", "Turkish", "Ukranian" ] },
+                            "startValidity": { "type": "string", "format": "date-time" },
+                            "endValidity": { "type": "string", "format": "date-time" },
+                            "startEntityLifetime": { "type": "string", "format": "date-time" },
+                            "endEntityLifetime": { "type": "string", "format": "date-time" },
+                            "interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
+                            "lastRevision": { "type": "string", "format": "date-time" },
+                            "source": { "type": "string" },                            
+                            "timesheet": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "day": { "type": "string" },
+                                        "daylightSavingAdjust": { "type": "boolean" },
+                                        "dayTil": { "type": "string" },
+                                        "endDate": { "type": "string", "format": "date" },
+                                        "endEvent": { "type": "string" },
+                                        "endEventInterpretation": { "type": "string" },
+                                        "endTime": { "type": "string" },
+                                        "endTimeRelativeEvent": { "type": "string" },
+                                        "isExcluded": { "type": "boolean" },
+                                        "startDate": { "type": "string", "format": "date" },
+                                        "startEvent": { "type": "string" },
+                                        "startEventInterpretation": { "type": "string" },
+                                        "startTime": { "type": "string" },
+                                        "startTimeRelativeEvent": { "type": "string" },
+                                        "timeReference": { "type": "string" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+}

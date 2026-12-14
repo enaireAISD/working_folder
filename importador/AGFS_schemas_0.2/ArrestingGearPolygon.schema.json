@@ -1,0 +1,37 @@
+{
+    "$id": "https://localhost:8080/agfs/schemas/1.0/ArrestingGearPolygon",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "ArrestingGearPolygone FeatureCollection",
+    "description": "A series of devices (for example: engaging or catching devices and energy absorption devices) that are used to stop an aircraft by absorbing its momentum in a routine landing, emergency landing or aborted take-off.",
+    "type": "object",
+    "allOf": [ { "$ref": "https://geojson.org/schema/FeatureCollection.json" } ],   
+    "properties": {
+        "features": {
+            "type": "array",
+            "items": {
+                "allOf": [ { "$ref": "https://geojson.org/schema/Feature.json" } ],
+                "title": "ArrestingGearPolygone Feature",
+                "properties": {
+                    "id": { "type": "string", "description": "Globally unique identifier of the feature. This identifier SHALL be used as target of cross-collection references." },
+		            "geometry": { "type": "object", "properties": { "type": { "const": "Polygon" } } },
+                    "properties": {
+                        "type": "object",
+                        "properties": {
+                            "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
+                            "distanceFromThreshold": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } } },
+                            "length": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } } },
+                            "width": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } } },
+                            "startValidity": { "type": "string", "format": "date-time" },
+                            "endValidity": { "type": "string", "format": "date-time" },
+                            "startEntityLifetime": { "type": "string", "format": "date-time" },
+                            "endEntityLifetime": { "type": "string", "format": "date-time" },
+                            "interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
+                            "lastRevision": { "type": "string", "format": "date-time" },
+                            "source": { "type": "string" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

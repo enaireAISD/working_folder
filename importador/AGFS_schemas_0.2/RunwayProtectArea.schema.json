@@ -1,0 +1,55 @@
+{
+    "$id": "https://localhost:8080/agfs/schemas/1.0/RunwayProtectArea",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "RunwayProtectArea FeatureCollection",
+    "description": "An area situated in the vicinity of a runway or provided to protect aircraft during manoeuvring, take-off and landing operations.",
+    "type": "object",
+    "allOf": [ { "$ref": "https://geojson.org/schema/FeatureCollection.json" } ],
+    "properties": {
+        "features": {
+            "type": "array",
+            "items": {
+                "allOf": [ { "$ref": "https://geojson.org/schema/Feature.json" } ],
+                "title": "RunwayProtectArea Feature",
+                "properties": {
+                    "id": { "type": "string", "description": "Globally unique identifier of the feature. This identifier SHALL be used as target of cross-collection references." },
+                    "geometry": { "type": "object", "properties": { "type": { "const": "Polygon" } } },
+                    "properties": {
+                        "type": "object",
+                        "properties": {
+                            "type": { "type": "string", "enum": [ "CLEARWAY", "ILS_PROTECTION_AREA", "IOFZ", "OFZ", "POFZ", "RESA", "STOPWAY", "VGSI_PROTECTION_AREA" ] },
+                            "associatedAerodrome_locationIndicatorICAO": { "type": "string" },
+                            "name": { "type": "string" },
+                            "elevation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "geoidUndulation": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "horizontalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "horizontalResolution": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "length": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "width": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "verticalAccuracy": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "verticalResolution": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } }, "required": ["value", "uom"] },
+                            "composition": { "type": "string", "enum": [ "ASPHALT_AND_GRASS", "ASPHALT", "BITUMINOUS_MIX", "BRICK", "CLAY", "CONC", "CONCRETE_AND_ASPHALT", "CONCRETE_AND_GRASS", "CORAL", "EARTH", "GRASS", "GRAVEL", "ICE", "LATERITE", "MACADAM", "MATS", "MEMBRANE", "METAL", "NON_BITUMINOUS_MIX", "PIERCED_STEEL_PLANKING", "SAND", "SNOW", "STONE", "WATER", "WOOD", "ASPHALT_AND_EARTH", "ASPHALT_AND_GRAVEL", "CONCRETE_AND_EARTH", "CONCRETE_AND_GRAVEL", "GRASS_AND_EARTH", "GRASS_AND_GRAVEL" ] },
+                            "maxTyrePressurePCN": { "type": "string", "enum": [ "W", "X", "Y", "Z" ] },
+                            "pavementSubgradePCN": { "type": "string", "enum": [ "A", "B", "C", "D" ] },
+                            "evaluationMethodPCN": { "type": "string" },
+                            "pavementSurfaceClassification": { "type": "string", "enum": [ "P", "S", "U" ] },
+                            "slope": { "type": "number" },
+                            "preparation": { "type": "string", "enum": [ "AFSC", "COMPACTED", "GRADED", "GROOVED", "NATURAL", "NON_GROOVED", "OILED", "PAVED", "PFC", "RFSC", "ROLLED", "WIRE_COMB" ] },
+                            "pavementTypePCN": { "type": "string", "enum": [ "FLEXIBLE", "RIGID" ] },
+                            "classPCN": { "type": "number" },
+                            "classLCN": { "type": "number" },
+                            "surfaceCondition": { "type": "string", "enum": [ "DEFORMED", "FAIR", "GOOD", "POOR", "UNSAFE", "EXCELLENT", "FAILED" ] },
+                            "startValidity": { "type": "string", "format": "date-time" },
+                            "endValidity": { "type": "string", "format": "date-time" },
+                            "startEntityLifetime": { "type": "string", "format": "date-time" },
+                            "endEntityLifetime": { "type": "string", "format": "date-time" },
+                            "interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
+                            "lastRevision": { "type": "string", "format": "date-time" },
+                            "source": { "type": "string" }                            
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

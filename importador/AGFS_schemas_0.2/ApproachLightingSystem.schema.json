@@ -1,0 +1,37 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://localhost:8080/agfs/schemas/1.0/ApproachLightingSystem",
+    "title": "ApproachLightingSystem FeatureCollection",
+    "description": "An airport lighting facility which provides visual guidance to landing aircraft by radiating light beams in a directional pattern by which the pilot aligns the aircraft with the final approach path for landing.",
+    "type": "object",
+    "allOf": [ { "$ref": "https://geojson.org/schema/FeatureCollection.json" } ],  
+    "properties": {
+        "features": {
+            "type": "array",
+            "items": {
+                "allOf": [ { "$ref": "https://geojson.org/schema/Feature.json" } ],
+                "title": "ApproachLightingSystem feature",
+                "properties": {
+                    "id": { "type": "string", "description": "Globally unique identifier of the feature. This identifier SHALL be used as target of cross-collection references." },
+                    "geometry": { "type": "object", "properties": { "type": { "const": "Point" } } },
+                    "properties": {
+                        "type": "object",
+                        "properties": {
+                            "classICAO": { "type": "string" },
+                            "intensityLevel": { "type": "string", "enum": [ "LIH", "LIL", "LIL_LIH", "LIM", "PREDETERMINED" ] },
+                            "length": { "type": "object", "properties": { "value": { "type": "number" }, "uom": { "type": "string", "enum": [ "CM", "FL", "FT", "IN", "KM", "M", "MI", "MM", "NM", "SM" ] } } },
+                            "type": { "type": "string", "enum": [ "AFOVRN", "ALSF_1", "ALSF_2", "CALVERT_I", "CALVERT_II", "HIALS", "LDIN", "MALS", "MALSF", "MALSR", "MILOVRN", "ODALS", "RAIL", "REIL", "SALS", "SSALF", "SSALR", "SSALS", "RTIL", "WBAR" ] },
+                            "startValidity": { "type": "string", "format": "date-time" },
+                            "endValidity": { "type": "string", "format": "date-time" },
+                            "startEntityLifetime": { "type": "string", "format": "date-time" },
+                            "endEntityLifetime": { "type": "string", "format": "date-time" },
+                            "interpretation": { "type": "string", "enum": [ "BASELINE", "TEMPORARY_DELTA", "PERMANENT_DELTA", "SNAPSHOT", "STREAM" ] },
+                            "lastRevision": { "type": "string", "format": "date-time" },
+                            "source": { "type": "string" }                            
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
