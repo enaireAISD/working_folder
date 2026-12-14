@@ -2274,6 +2274,39 @@ def normalize_land_and_hold_short_marking_values(
         values["associatedAerodrome_locationIndicatorICAO"] = indicator
 
 
+def collect_runway_protect_area_aerodrome_indicators(
+    members: list[ET.Element],
+    runway_direction_runways: dict[str, str],
+    runway_airports: dict[str, str],
+    airport_indicators: dict[str, str],
+) -> dict[str, str]:
+    """Index aerodrome indicators by RunwayProtectArea UUID."""
+    indicators: dict[str, str] = {}
+    for feature in members:
+        if local_name(feature.tag) != "RunwayProtectArea":
+            continue
+        area_id = reference_value(feature_identifier(feature) or "")
+        time_slice = next(
+            (child for child in feature if local_name(child.tag) == "timeSlice"),
+            feature,
+        )
+        direction = next(
+            (
+                element_reference(candidate)
+                for candidate in time_slice.iter()
+                if local_name(candidate.tag) == "protectedRunwayDirection"
+            ),
+            None,
+        )
+        direction_id = reference_value(direction or "")
+        runway_id = runway_direction_runways.get(direction_id)
+        airport_id = runway_airports.get(reference_value(runway_id or ""))
+        indicator = airport_indicators.get(reference_value(airport_id or ""))
+        if area_id and indicator:
+            indicators[area_id] = indicator
+    return indicators
+
+
 def normalize_runway_protect_area_values(
     element: ET.Element,
     values: dict[str, object],
@@ -2283,6 +2316,7 @@ def normalize_runway_protect_area_values(
 ) -> None:
     """Map RunwayProtectArea type, dimensions and protected direction."""
     normalize_elevated_surface_values(element, values)
+    normalize_surface_characteristics_values(element, values)
 
     type_mapping = {
         "CWY": "CLEARWAY",
@@ -6127,6 +6161,7 @@ def import_feature(
     runway_marking_indicators: dict[str, str] | None = None,
     arresting_direction_runways: dict[str, str] | None = None,
     runway_airports: dict[str, str] | None = None,
+    runway_protect_area_indicators: dict[str, str] | None = None,
     guidance_indicators: dict[str, str] | None = None,
     guidance_marking_indicators: dict[str, str] | None = None,
     hosted_organisation_ids: dict[str, str] | None = None,
@@ -6302,6 +6337,22 @@ def import_feature(
         )
     if feature_type == "RunwayProtectAreaLightSystem":
         normalize_elevated_point_values(time_slice, values)
+        lighted_area = next(
+            (
+                element_reference(candidate)
+                for candidate in time_slice.iter()
+                if local_name(candidate.tag) == "lightedArea"
+            ),
+            None,
+        )
+        area_id = reference_value(lighted_area or "")
+        indicator = (
+            runway_protect_area_indicators.get(area_id)
+            if area_id and runway_protect_area_indicators
+            else None
+        )
+        if indicator:
+            values["associatedAerodrome_locationIndicatorICAO"] = indicator
     if feature_type == "StandMarking":
         context = (stand_marking_contexts or {}).get(feature_id, {})
         if context.get("designator"):
@@ -7381,6 +7432,17 @@ def main() -> None:
             } & available
             else {}
         )
+        runway_protect_area_indicators = (
+            collect_runway_protect_area_aerodrome_indicators(
+                members,
+                runway_direction_runways,
+                runway_airports,
+                airport_indicators,
+            )
+            if "RunwayProtectArea" in available
+            and "RunwayProtectAreaLightSystem" in available
+            else {}
+        )
         reported_apron_ids = {
             str(contribution["id"])
             for contribution in reported_apron_relationships
@@ -7524,6 +7586,7 @@ def main() -> None:
                 runway_marking_indicators,
                 arresting_direction_runways,
                 runway_airports,
+                runway_protect_area_indicators,
                 guidance_indicators,
             )
             if imported_table is None:

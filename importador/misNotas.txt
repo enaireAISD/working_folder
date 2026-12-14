@@ -63,6 +63,11 @@ RunwayDirectionLightSystem
 RunwayMarking 
 - no link to runway only its designator, RunwayElement is the other way arround. Put both in the two?
 
-WIP
-RunwayBlastPad, RunwayProtectArea, RunwayProtectAreaLighthing
+RunwayProtectArea
+- RESA in the PANS AIM DATA CATALOG has Longitudinal and Transverse slope
+
+wip
+RunwayProtectAreaLighthing
+
+reviwe AGFS across all features in AGFS vs AIXM and Data Catalog
 

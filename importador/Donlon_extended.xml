@@ -87377,8 +87377,32 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<aixm:interpretation>BASELINE</aixm:interpretation>
 					<aixm:sequenceNumber>1</aixm:sequenceNumber>
 					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:featureLifetime>
+						<gml:TimePeriod gml:id="flt-rpa-cwy-27r-001">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</aixm:featureLifetime>
 					<aixm:width uom="M">150</aixm:width>
 					<aixm:length uom="M">300</aixm:length>
+					<aixm:lighting>YES</aixm:lighting>
+					<aixm:obstacleFree>YES</aixm:obstacleFree>
+					<aixm:surfaceProperties>
+						<aixm:SurfaceCharacteristics gml:id="sch-rpa-cwy-27r-001">
+							<aixm:composition>ASPH_GRASS</aixm:composition>
+							<aixm:preparation>COMPACTED</aixm:preparation>
+							<aixm:surfaceCondition>GOOD</aixm:surfaceCondition>
+							<aixm:classPCN>80</aixm:classPCN>
+							<aixm:pavementTypePCN>FLEXIBLE</aixm:pavementTypePCN>
+							<aixm:pavementSubgradePCN>B</aixm:pavementSubgradePCN>
+							<aixm:maxTyrePressurePCN>W</aixm:maxTyrePressurePCN>
+							<aixm:evaluationMethodPCN>TECH</aixm:evaluationMethodPCN>
+							<aixm:classLCN>80</aixm:classLCN>
+							<aixm:weightSIWL uom="KG">50000</aixm:weightSIWL>
+							<aixm:tyrePressureSIWL uom="PSI">200</aixm:tyrePressureSIWL>
+							<aixm:weightAUW uom="KG">200000</aixm:weightAUW>
+						</aixm:SurfaceCharacteristics>
+					</aixm:surfaceProperties>
 					<aixm:extent>
 						<aixm:ElevatedSurface gml:id="es-rpa-cwy-27r-001" srsName="urn:ogc:def:crs:EPSG::4326">
 							<gml:patches>
@@ -87396,12 +87420,15 @@ Editorial note: this license is an instance of the BSD license template as provi
 									</gml:exterior>
 								</gml:PolygonPatch>
 							</gml:patches>
+							<aixm:horizontalAccuracy uom="M">2.5</aixm:horizontalAccuracy>
 							<aixm:elevation uom="M">16.5</aixm:elevation>
 							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
 							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+							<aixm:verticalAccuracy uom="M">1.0</aixm:verticalAccuracy>
 						</aixm:ElevatedSurface>
 					</aixm:extent>
 					<aixm:type>CWY</aixm:type>
+					<aixm:status>NORMAL</aixm:status>
 					<aixm:protectedRunwayDirection xlink:href="urn:uuid:b802d439-e9f3-49f9-96e1-0153b837e113"/>
 				</aixm:RunwayProtectAreaTimeSlice>
 			</aixm:timeSlice>
@@ -87421,8 +87448,32 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<aixm:interpretation>BASELINE</aixm:interpretation>
 					<aixm:sequenceNumber>1</aixm:sequenceNumber>
 					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:featureLifetime>
+						<gml:TimePeriod gml:id="flt-rpa-swy-27r-001">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</aixm:featureLifetime>
 					<aixm:width uom="M">45</aixm:width>
 					<aixm:length uom="M">150</aixm:length>
+					<aixm:lighting>YES</aixm:lighting>
+					<aixm:obstacleFree>YES</aixm:obstacleFree>
+					<aixm:surfaceProperties>
+						<aixm:SurfaceCharacteristics gml:id="sch-rpa-swy-27r-001">
+							<aixm:composition>CONC</aixm:composition>
+							<aixm:preparation>COMPACTED</aixm:preparation>
+							<aixm:surfaceCondition>GOOD</aixm:surfaceCondition>
+							<aixm:classPCN>80</aixm:classPCN>
+							<aixm:pavementTypePCN>RIGID</aixm:pavementTypePCN>
+							<aixm:pavementSubgradePCN>B</aixm:pavementSubgradePCN>
+							<aixm:maxTyrePressurePCN>W</aixm:maxTyrePressurePCN>
+							<aixm:evaluationMethodPCN>TECH</aixm:evaluationMethodPCN>
+							<aixm:classLCN>80</aixm:classLCN>
+							<aixm:weightSIWL uom="KG">50000</aixm:weightSIWL>
+							<aixm:tyrePressureSIWL uom="PSI">200</aixm:tyrePressureSIWL>
+							<aixm:weightAUW uom="KG">200000</aixm:weightAUW>
+						</aixm:SurfaceCharacteristics>
+					</aixm:surfaceProperties>
 					<aixm:extent>
 						<aixm:ElevatedSurface gml:id="es-rpa-swy-27r-001" srsName="urn:ogc:def:crs:EPSG::4326">
 							<gml:patches>
@@ -87440,12 +87491,15 @@ Editorial note: this license is an instance of the BSD license template as provi
 									</gml:exterior>
 								</gml:PolygonPatch>
 							</gml:patches>
+									<aixm:horizontalAccuracy uom="M">1.0</aixm:horizontalAccuracy>
 							<aixm:elevation uom="M">16.5</aixm:elevation>
 							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
 							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+							<aixm:verticalAccuracy uom="M">0.5</aixm:verticalAccuracy>
 						</aixm:ElevatedSurface>
 					</aixm:extent>
 					<aixm:type>STOPWAY</aixm:type>
+					<aixm:status>NORMAL</aixm:status>
 					<aixm:protectedRunwayDirection xlink:href="urn:uuid:b802d439-e9f3-49f9-96e1-0153b837e113"/>
 				</aixm:RunwayProtectAreaTimeSlice>
 			</aixm:timeSlice>
@@ -87465,8 +87519,32 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<aixm:interpretation>BASELINE</aixm:interpretation>
 					<aixm:sequenceNumber>1</aixm:sequenceNumber>
 					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:featureLifetime>
+						<gml:TimePeriod gml:id="flt-rpa-resa-27r-001">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</aixm:featureLifetime>
 					<aixm:width uom="M">150</aixm:width>
 					<aixm:length uom="M">240</aixm:length>
+					<aixm:lighting>YES</aixm:lighting>
+					<aixm:obstacleFree>YES</aixm:obstacleFree>
+					<aixm:surfaceProperties>
+						<aixm:SurfaceCharacteristics gml:id="sch-rpa-resa-27r-001">
+							<aixm:composition>GRASS</aixm:composition>
+							<aixm:preparation>NATURAL</aixm:preparation>
+							<aixm:surfaceCondition>GOOD</aixm:surfaceCondition>
+							<aixm:classPCN>60</aixm:classPCN>
+							<aixm:pavementTypePCN>FLEXIBLE</aixm:pavementTypePCN>
+							<aixm:pavementSubgradePCN>C</aixm:pavementSubgradePCN>
+							<aixm:maxTyrePressurePCN>Y</aixm:maxTyrePressurePCN>
+							<aixm:evaluationMethodPCN>TECH</aixm:evaluationMethodPCN>
+							<aixm:classLCN>60</aixm:classLCN>
+							<aixm:weightSIWL uom="KG">30000</aixm:weightSIWL>
+							<aixm:tyrePressureSIWL uom="PSI">150</aixm:tyrePressureSIWL>
+							<aixm:weightAUW uom="KG">150000</aixm:weightAUW>
+						</aixm:SurfaceCharacteristics>
+					</aixm:surfaceProperties>
 					<aixm:extent>
 						<aixm:ElevatedSurface gml:id="es-rpa-resa-27r-001" srsName="urn:ogc:def:crs:EPSG::4326">
 							<gml:patches>
@@ -87484,12 +87562,15 @@ Editorial note: this license is an instance of the BSD license template as provi
 									</gml:exterior>
 								</gml:PolygonPatch>
 							</gml:patches>
+									<aixm:horizontalAccuracy uom="M">5.0</aixm:horizontalAccuracy>
 							<aixm:elevation uom="M">16.5</aixm:elevation>
 							<aixm:geoidUndulation uom="M">11.5</aixm:geoidUndulation>
 							<aixm:verticalDatum>EGM_96</aixm:verticalDatum>
+							<aixm:verticalAccuracy uom="M">2.0</aixm:verticalAccuracy>
 						</aixm:ElevatedSurface>
 					</aixm:extent>
 					<aixm:type>RESA</aixm:type>
+					<aixm:status>NORMAL</aixm:status>
 					<aixm:protectedRunwayDirection xlink:href="urn:uuid:b802d439-e9f3-49f9-96e1-0153b837e113"/>
 				</aixm:RunwayProtectAreaTimeSlice>
 			</aixm:timeSlice>
@@ -87506,6 +87587,12 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<aixm:interpretation>BASELINE</aixm:interpretation>
 					<aixm:sequenceNumber>1</aixm:sequenceNumber>
 					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:featureLifetime>
+						<gml:TimePeriod gml:id="flt-rpa-lights-cwy-27r-001">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</aixm:featureLifetime>
 					<aixm:intensityLevel>LIH</aixm:intensityLevel>
 					<aixm:colour>WHITE</aixm:colour>
 					<aixm:element>
@@ -87536,6 +87623,12 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<aixm:interpretation>BASELINE</aixm:interpretation>
 					<aixm:sequenceNumber>1</aixm:sequenceNumber>
 					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:featureLifetime>
+						<gml:TimePeriod gml:id="flt-rpa-lights-swy-27r-001">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</aixm:featureLifetime>
 					<aixm:intensityLevel>LIH</aixm:intensityLevel>
 					<aixm:colour>WHITE</aixm:colour>
 					<aixm:element>
@@ -87566,6 +87659,12 @@ Editorial note: this license is an instance of the BSD license template as provi
 					<aixm:interpretation>BASELINE</aixm:interpretation>
 					<aixm:sequenceNumber>1</aixm:sequenceNumber>
 					<aixm:correctionNumber>0</aixm:correctionNumber>
+					<aixm:featureLifetime>
+						<gml:TimePeriod gml:id="flt-rpa-lights-resa-27r-001">
+							<gml:beginPosition>2026-01-01T00:00:00Z</gml:beginPosition>
+							<gml:endPosition indeterminatePosition="unknown"/>
+						</gml:TimePeriod>
+					</aixm:featureLifetime>
 					<aixm:intensityLevel>LIH</aixm:intensityLevel>
 					<aixm:colour>WHITE</aixm:colour>
 					<aixm:element>
