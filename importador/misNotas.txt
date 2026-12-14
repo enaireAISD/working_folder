@@ -66,8 +66,23 @@ RunwayMarking
 RunwayProtectArea
 - RESA in the PANS AIM DATA CATALOG has Longitudinal and Transverse slope
 
-wip
-RunwayProtectAreaLighthing
+surfaceProperties_
+- not consistent on all features.
+Finding: No. Only 4 of the 36 AGFS JSON schemas contain surfaceProperties_ fields.
 
-reviwe AGFS across all features in AGFS vs AIXM and Data Catalog
+┌──────────────────────────────────┬───────┬──────────────────────────────────────────────────────────────────────────────────────────┐
+│ Schema                           │ Count │ Additional or differing fields                                                           │
+├──────────────────────────────────┼───────┼──────────────────────────────────────────────────────────────────────────────────────────┤
+│ ApronElement.geojson.schema.json │    10 │ Includes classLCN, classPCR, and surfaceCondition                                        │
+├──────────────────────────────────┼───────┼──────────────────────────────────────────────────────────────────────────────────────────┤
+│ Runway.schema.json               │     9 │ Includes classPCR and pavementTypePCR; lacks classLCN and surfaceCondition               │
+├──────────────────────────────────┼───────┼──────────────────────────────────────────────────────────────────────────────────────────┤
+│ RunwayElement.schema.json        │     8 │ Includes classPCR; lacks classLCN, surfaceCondition, and pavementTypePCR                 │
+├──────────────────────────────────┼───────┼──────────────────────────────────────────────────────────────────────────────────────────┤
+│ RunwayProtectArea.schema.json    │     9 │ Includes classLCN and pavementSurfaceClassification; lacks classPCR and surfaceCondition │
+└──────────────────────────────────┴───────┴──────────────────────────────────────────────────────────────────────────────────────────┘
+
+All four share composition, evaluationMethodPCN, maxTyrePressurePCN, pavementSubgradePCN, pavementTypePCN, preparation, and classPCN, but with one inconsistency: RunwayProtectArea.evaluationMethodPCN has no enum, while the other three restrict it to ACFT or TECH.
+
+
 

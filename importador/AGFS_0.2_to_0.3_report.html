@@ -1,0 +1,244 @@
+<!doctype html><html><head><meta charset="utf-8"><title>AGFS 0.2 to 0.3 Migration Report</title><style>
+:root { --navy:#17365d; --blue:#2f75b5; --cyan:#5b9bd5; --green:#70ad47; --amber:#bf9000;
+        --red:#c00000; --light:#f4f7fb; --line:#d9e2f3; --text:#24364b; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:"Segoe UI",Arial,sans-serif; color:var(--text); background:#eef3f8; }
+.hero { background:linear-gradient(135deg,#17365d,#2f75b5); color:white; padding:42px 7%; }
+.hero h1 { margin:0 0 8px; font-size:34px; }
+.hero p { margin:0; opacity:.9; }
+main { max-width:1180px; margin:-24px auto 50px; padding:0 20px; }
+.cards { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:20px; }
+.card { background:white; border-radius:10px; padding:18px; box-shadow:0 4px 16px rgba(23,54,93,.10); }
+.card strong { display:block; font-size:28px; color:var(--navy); }
+.card span { color:#60758c; font-size:13px; }
+.panel { background:white; border-radius:10px; margin:16px 0; box-shadow:0 4px 16px rgba(23,54,93,.08); overflow:hidden; }
+.panel h2 { margin:0; padding:16px 20px; background:#f8fafc; border-bottom:1px solid var(--line); color:var(--navy); }
+.panel-body { padding:16px 20px; }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th { background:#edf3f8; color:#17365d; text-align:left; }
+th,td { border-bottom:1px solid #e7edf4; padding:9px 10px; vertical-align:top; }
+.add { color:#2f855a; font-weight:600; } .remove { color:#c53030; font-weight:600; }
+.changed { color:#b7791f; font-weight:600; } .badge { display:inline-block; border-radius:12px; padding:3px 8px; font-size:12px; }
+.badge.open { background:#fff3cd; color:#7a5a00; } .badge.done { background:#e5f4df; color:#397300; }
+.chip { display:inline-block; margin:2px 3px 2px 0; background:#eef5fb; border:1px solid #d4e5f2; border-radius:12px; padding:3px 7px; font-size:12px; }
+.muted { color:#6b7f93; } .section-intro { line-height:1.55; }
+details { border-top:1px solid #edf1f5; } details summary { cursor:pointer; padding:12px 20px; font-weight:600; color:var(--navy); }
+details .detail-body { padding:0 20px 16px; }
+.migration-list { margin:0; padding-left:18px; }
+.migration-list li { margin:4px 0; }
+@media (max-width:800px){ .cards{grid-template-columns:repeat(2,1fr)} table{font-size:12px} }
+</style></head><body>
+<header class="hero"><h1>AGFS 0.2 → 0.3 Migration Review</h1><p>Comparison of AGFS 0.2, AGFS 0.3, AIXM 5.1.1 and migration notes</p></header>
+<main>
+<div class="cards">
+<div class="card"><strong>30</strong><span>matching schemas compared</span></div>
+<div class="card"><strong>3</strong><span>new schemas in 0.3</span></div>
+<div class="card"><strong>1</strong><span>schemas removed/not carried forward</span></div>
+<div class="card"><strong>21</strong><span>migration note topics</span></div>
+</div>
+<section class="panel"><h2>Executive summary</h2><div class="panel-body section-intro">
+<p><span class="badge done">Completed</span> 0.3 adds <b>3 schemas</b> and removes <b>1 schema</b>: ATSUnit is replaced by ATMService, AircraftStand gains a dedicated extent, and StandMarking is split out from the 0.2 model. The remaining 30 filenames overlap and were compared at feature-property level.</p>
+<p><span class="badge done">Completed</span> Across the 30 overlapping schemas, the comparison found <b>39 added properties</b>, <b>48 removed properties</b>, and <b>2 property definitions with changed type or enum constraints</b>.</p>
+<p><span class="badge open">Decision needed</span> The highest-risk unresolved areas are surface-property consistency, obstacle ownership/height semantics, runway/declared-distance links, and several light/marking modelling decisions.</p>
+</div></section>
+
+<section class="panel"><h2>Schema-set changes</h2><div class="panel-body"><table><thead><tr><th>Status</th><th>Schema</th><th>Impact</th></tr></thead><tbody>
+<tr><td><span class='badge done'>Added</span></td><td>ATMService.schema.json</td><td>Replaces ATSUnit with a service-oriented ATM model.</td></tr>
+<tr><td><span class='badge done'>Added</span></td><td>AircraftStandExtent.geojson.schema.json</td><td>Adds parking-stand area extent/geometry support.</td></tr>
+<tr><td><span class='badge done'>Added</span></td><td>StandMarking.schema.json</td><td>Separates stand marking into a dedicated feature.</td></tr>
+<tr><td><span class='badge open'>Removed</span></td><td>ATSUnit.schema.json</td><td>Not present in the 0.3 directory; check migration/compatibility impact.</td></tr>
+</tbody></table></div></section>
+<section class="panel"><h2>Property-level migration details</h2>
+<details><summary>ATSAirspace.schema.json — <span class='add'>+1</span> / <span class='remove'>-2</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td>Services</td><td class='muted'>—</td><td>type=array</td></tr>
+<tr><td class='remove'>Removed</td><td>ATSUnit</td><td>type=string</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>applicability</td><td>type=string</td><td class='muted'>—</td></tr>
+</tbody></table></div></details>
+<details><summary>AircraftStand.geojson.schema.json — <span class='add'>+1</span> / <span class='remove'>-2</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td>apronElementLocation</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='remove'>Removed</td><td>apronLocation</td><td>type=object</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>standMarking</td><td>type=string</td><td class='muted'>—</td></tr>
+</tbody></table></div></details>
+<details><summary>ApproachLightingSystem.schema.json — <span class='add'>+3</span> / <span class='remove'>-0</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td>associatedAerodrome_locationIndicatorICAO</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='add'>Added</td><td>servedRunwayDirection</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='add'>Added</td><td>servedRunwayDirection_designator</td><td class='muted'>—</td><td>type=string</td></tr>
+</tbody></table></div></details>
+<details><summary>ApronElement.geojson.schema.json — <span class='add'>+10</span> / <span class='remove'>-9</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td>associatedApron</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='add'>Added</td><td>isDockingAvailable</td><td class='muted'>—</td><td>type=boolean</td></tr>
+<tr><td class='add'>Added</td><td>jetwayAvailability</td><td class='muted'>—</td><td>type=boolean</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_classLCN</td><td class='muted'>—</td><td>type=number</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_evaluationMethodPCN</td><td class='muted'>—</td><td>type=string; enum=ACFT, TECH</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_maxTyrePressurePCN</td><td class='muted'>—</td><td>type=string; enum=W, X, Y, Z</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_pavementSubgradePCN</td><td class='muted'>—</td><td>type=string; enum=A, B, C, D</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_pavementTypePCN</td><td class='muted'>—</td><td>type=string; enum=FLEXIBLE, RIGID</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_preparation</td><td class='muted'>—</td><td>type=string; enum=AFSC, COMPACTED, GRADED, GROOVED, NATURAL, NON_GROOVED, OILED, PAVED, PFC, RFSC, ROLLED, WIRE_COMB</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_surfaceCondition</td><td class='muted'>—</td><td>type=string; enum=DEFORMED, FAIR, GOOD, POOR, UNSAFE, EXCELLENT, FAILED</td></tr>
+<tr><td class='remove'>Removed</td><td>associatedApron_identifier</td><td>type=string</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>classLCN</td><td>type=number</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>evaluationMethodPCN</td><td>type=string; enum=ACFT, TECH</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>isJetwayAvailable</td><td>type=boolean</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>maxTyrePressurePCN</td><td>type=string; enum=W, X, Y, Z</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>pavementSubgradePCN</td><td>type=string; enum=A, B, C, D</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>pavementTypePCN</td><td>type=string; enum=FLEXIBLE, RIGID</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>preparation</td><td>type=string; enum=AFSC, COMPACTED, GRADED, GROOVED, NATURAL, NON_GROOVED, OILED, PAVED, PFC, RFSC, ROLLED, WIRE_COMB</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>surfaceCondition</td><td>type=string; enum=DEFORMED, FAIR, GOOD, POOR, UNSAFE, EXCELLENT, FAILED</td><td class='muted'>—</td></tr>
+</tbody></table></div></details>
+<details><summary>ArrestingGearLineString.schema.json — <span class='add'>+1</span> / <span class='remove'>-3</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td>inUsedOnRunwayDirection</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='remove'>Removed</td><td>distanceFromThreshold</td><td>type=object</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>length</td><td>type=object</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>width</td><td>type=object</td><td class='muted'>—</td></tr>
+</tbody></table></div></details>
+<details><summary>ArrestingGearPolygon.schema.json — <span class='add'>+1</span> / <span class='remove'>-1</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td>inUsedOnRunwayDirection</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='remove'>Removed</td><td>distanceFromThreshold</td><td>type=object</td><td class='muted'>—</td></tr>
+</tbody></table></div></details>
+<details><summary>GuidanceLine.geojson.schema.json — <span class='add'>+1</span> / <span class='remove'>-1</span> / <span class='changed'>~1</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td>associatedAerodrome_locationIndicatorICAO</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='remove'>Removed</td><td>TBD_associatedAerodrome_locationIndicatorICAO</td><td>type=string</td><td class='muted'>—</td></tr>
+<tr><td class='changed'>Changed</td><td>connectedStand</td><td>type=object</td><td>type=string</td></tr>
+</tbody></table></div></details>
+<details><summary>GuidanceLineMarkingLine.geojson.schema.json — <span class='add'>+1</span> / <span class='remove'>-0</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td></td><td class='muted'>—</td><td>type=string</td></tr>
+</tbody></table></div></details>
+<details><summary>LightElement.schema.json — <span class='add'>+1</span> / <span class='remove'>-0</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td>lightSystemID_type</td><td class='muted'>—</td><td>type=string</td></tr>
+</tbody></table></div></details>
+<details><summary>RunwayCentrelinePoint.schema.json — <span class='add'>+1</span> / <span class='remove'>-1</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td>associatedDeclaredDistances</td><td class='muted'>—</td><td>type=array</td></tr>
+<tr><td class='remove'>Removed</td><td>associatedDeclaredDistance</td><td>type=object</td><td class='muted'>—</td></tr>
+</tbody></table></div></details>
+<details><summary>RunwayDirection.schema.json — <span class='add'>+5</span> / <span class='remove'>-7</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td>departureEndOfRunway</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='add'>Added</td><td>runwayEnd</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='add'>Added</td><td>slope</td><td class='muted'>—</td><td>type=number</td></tr>
+<tr><td class='add'>Added</td><td>threshold</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='add'>Added</td><td>trueBearing</td><td class='muted'>—</td><td>type=number</td></tr>
+<tr><td class='remove'>Removed</td><td>associatedDeclaredDistance</td><td>type=object</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>associatedDeclaredDistance_type</td><td>type=string; enum=ASDA, DISPLACED_THRESHOLD, LDA, LDAH, RTODAH, TODA, TODAH, TORA</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>availability_operationalStatus</td><td>type=string; enum=CLOSED, LIMITED, NORMAL</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>availability_usage_operation</td><td>type=string; enum=AIRSHOW, ALL, CROSSING, LANDING, TAKEOFF, TAXIING, TOUCH_AND_GO, TRAIN_APPROACH</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>availability_usage_type</td><td>type=string; enum=CONDITIONAL, FORBIDDEN, PERMISSION, RESERVATION</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>thresholdToThresholdGradientSlope</td><td>type=number</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>truebearing</td><td>type=object</td><td class='muted'>—</td></tr>
+</tbody></table></div></details>
+<details><summary>RunwayDirectionLightSystem.schema.json — <span class='add'>+0</span> / <span class='remove'>-1</span> / <span class='changed'>~1</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='remove'>Removed</td><td>type</td><td>type=string; enum=LAHSO, RCLS, TAXIWAY_CENTERLINE_LEAD_OFF_LIGHTS, TAXIWAY_CENTERLINE_LEAD_ON_LIGHTS, TDZL, POSITION_LIGHT, RUNWAY_INTERSECTION_LIGHT, TAKEOFF_HOLD_LIGHT</td><td class='muted'>—</td></tr>
+<tr><td class='changed'>Changed</td><td>category</td><td>type=string; enum=EDGE, IN-RWY, STATUS</td><td>type=string; enum=EDGE, CL, TDZ, DTHR, THR, END</td></tr>
+</tbody></table></div></details>
+<details><summary>RunwayElement.schema.json — <span class='add'>+1</span> / <span class='remove'>-7</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td>associatedRunway</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='remove'>Removed</td><td>associatedRunway_identifier</td><td>type=string</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>associatedRunway_nomialLength</td><td>type=object</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>associatedRunway_nomialWidth</td><td>type=object</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>horizontalResolution</td><td>type=object</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>length</td><td>type=object</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>verticalResolution</td><td>type=object</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>width</td><td>type=object</td><td class='muted'>—</td></tr>
+</tbody></table></div></details>
+<details><summary>RunwayMarking.schema.json — <span class='add'>+0</span> / <span class='remove'>-2</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='remove'>Removed</td><td>horizontalResolution</td><td>type=object</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>verticalResolution</td><td>type=object</td><td class='muted'>—</td></tr>
+</tbody></table></div></details>
+<details><summary>RunwayProtectArea.schema.json — <span class='add'>+9</span> / <span class='remove'>-9</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td>surfaceProperties_classLCN</td><td class='muted'>—</td><td>type=number</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_classPCN</td><td class='muted'>—</td><td>type=number</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_composition</td><td class='muted'>—</td><td>type=string; enum=ASPHALT_AND_GRASS, ASPHALT, BITUMINOUS_MIX, BRICK, CLAY, CONC, CONCRETE_AND_ASPHALT, CONCRETE_AND_GRASS, CORAL, EARTH, GRASS, GRAVEL, ICE, LATERITE, MACADAM, MATS, MEMBRANE, METAL, NON_BITUMINOUS_MIX, PIERCED_STEEL_PLANKING, SAND, SNOW, STONE, WATER, WOOD, ASPHALT_AND_EARTH, ASPHALT_AND_GRAVEL, CONCRETE_AND_EARTH, CONCRETE_AND_GRAVEL, GRASS_AND_EARTH, GRASS_AND_GRAVEL</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_evaluationMethodPCN</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_maxTyrePressurePCN</td><td class='muted'>—</td><td>type=string; enum=W, X, Y, Z</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_pavementSubgradePCN</td><td class='muted'>—</td><td>type=string; enum=A, B, C, D</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_pavementSurfaceClassification</td><td class='muted'>—</td><td>type=string; enum=P, S, U</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_pavementTypePCN</td><td class='muted'>—</td><td>type=string; enum=FLEXIBLE, RIGID</td></tr>
+<tr><td class='add'>Added</td><td>surfaceProperties_preparation</td><td class='muted'>—</td><td>type=string; enum=AFSC, COMPACTED, GRADED, GROOVED, NATURAL, NON_GROOVED, OILED, PAVED, PFC, RFSC, ROLLED, WIRE_COMB</td></tr>
+<tr><td class='remove'>Removed</td><td>classLCN</td><td>type=number</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>classPCN</td><td>type=number</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>composition</td><td>type=string; enum=ASPHALT_AND_GRASS, ASPHALT, BITUMINOUS_MIX, BRICK, CLAY, CONC, CONCRETE_AND_ASPHALT, CONCRETE_AND_GRASS, CORAL, EARTH, GRASS, GRAVEL, ICE, LATERITE, MACADAM, MATS, MEMBRANE, METAL, NON_BITUMINOUS_MIX, PIERCED_STEEL_PLANKING, SAND, SNOW, STONE, WATER, WOOD, ASPHALT_AND_EARTH, ASPHALT_AND_GRAVEL, CONCRETE_AND_EARTH, CONCRETE_AND_GRAVEL, GRASS_AND_EARTH, GRASS_AND_GRAVEL</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>evaluationMethodPCN</td><td>type=string</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>maxTyrePressurePCN</td><td>type=string; enum=W, X, Y, Z</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>pavementSubgradePCN</td><td>type=string; enum=A, B, C, D</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>pavementSurfaceClassification</td><td>type=string; enum=P, S, U</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>pavementTypePCN</td><td>type=string; enum=FLEXIBLE, RIGID</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>preparation</td><td>type=string; enum=AFSC, COMPACTED, GRADED, GROOVED, NATURAL, NON_GROOVED, OILED, PAVED, PFC, RFSC, ROLLED, WIRE_COMB</td><td class='muted'>—</td></tr>
+</tbody></table></div></details>
+<details><summary>SpecialActivityAirspace.schema.json — <span class='add'>+3</span> / <span class='remove'>-3</span> / <span class='changed'>~0</span></summary><div class='detail-body'><table><thead><tr><th>Change</th><th>Property</th><th>0.2</th><th>0.3</th></tr></thead><tbody>
+<tr><td class='add'>Added</td><td>activation_notes</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='add'>Added</td><td>activation_pointOfContact</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='add'>Added</td><td>localType</td><td class='muted'>—</td><td>type=string</td></tr>
+<tr><td class='remove'>Removed</td><td>ATSUnitID</td><td>type=string</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>activationNotes</td><td>type=string</td><td class='muted'>—</td></tr>
+<tr><td class='remove'>Removed</td><td>activationPointOfContact</td><td>type=string</td><td class='muted'>—</td></tr>
+</tbody></table></div></details>
+</section>
+<section class="panel"><h2>Surface-properties review</h2><div class="panel-body"><p>The cross-feature surface-property check found 4 affected 0.3 schemas and confirmed that they do not expose the same field sets.</p><table><thead><tr><th>Schema/version</th><th>surfaceProperties fields</th></tr></thead><tbody>
+<tr><td>ApronElement.geojson.schema.json</td><td><span class="chip">surfaceProperties_classLCN</span><span class="chip">surfaceProperties_classPCN</span><span class="chip">surfaceProperties_classPCR</span><span class="chip">surfaceProperties_composition</span><span class="chip">surfaceProperties_evaluationMethodPCN</span><span class="chip">surfaceProperties_maxTyrePressurePCN</span><span class="chip">surfaceProperties_pavementSubgradePCN</span><span class="chip">surfaceProperties_pavementTypePCN</span><span class="chip">surfaceProperties_preparation</span><span class="chip">surfaceProperties_surfaceCondition</span></td></tr>
+<tr><td>Runway.schema.json</td><td><span class="chip">surfaceProperties_classPCN</span><span class="chip">surfaceProperties_classPCR</span><span class="chip">surfaceProperties_composition</span><span class="chip">surfaceProperties_evaluationMethodPCN</span><span class="chip">surfaceProperties_maxTyrePressurePCN</span><span class="chip">surfaceProperties_pavementSubgradePCN</span><span class="chip">surfaceProperties_pavementTypePCN</span><span class="chip">surfaceProperties_pavementTypePCR</span><span class="chip">surfaceProperties_preparation</span></td></tr>
+<tr><td>RunwayElement.schema.json</td><td><span class="chip">surfaceProperties_classPCN</span><span class="chip">surfaceProperties_classPCR</span><span class="chip">surfaceProperties_composition</span><span class="chip">surfaceProperties_evaluationMethodPCN</span><span class="chip">surfaceProperties_maxTyrePressurePCN</span><span class="chip">surfaceProperties_pavementSubgradePCN</span><span class="chip">surfaceProperties_pavementTypePCN</span><span class="chip">surfaceProperties_preparation</span></td></tr>
+<tr><td>RunwayProtectArea.schema.json</td><td><span class="chip">surfaceProperties_classLCN</span><span class="chip">surfaceProperties_classPCN</span><span class="chip">surfaceProperties_composition</span><span class="chip">surfaceProperties_evaluationMethodPCN</span><span class="chip">surfaceProperties_maxTyrePressurePCN</span><span class="chip">surfaceProperties_pavementSubgradePCN</span><span class="chip">surfaceProperties_pavementSurfaceClassification</span><span class="chip">surfaceProperties_pavementTypePCN</span><span class="chip">surfaceProperties_preparation</span></td></tr>
+</tbody></table></div></section>
+<section class="panel"><h2>AIXM 5.1.1 coverage indicators</h2><div class="panel-body"><table><thead><tr><th>AGFS 0.3 schema</th><th>AIXM 5.1.1 result</th></tr></thead><tbody>
+<tr><td>AircraftStand</td><td>Mapped</td></tr>
+<tr><td>AircraftStandExtent</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>ApproachLightingSystem</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>ApronElement</td><td>Mapped</td></tr>
+<tr><td>ArrestingGearLineString</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>ArrestingGearPolygon</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>ATMService</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>ATSAirspace</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>GuidanceLine</td><td>Mapped</td></tr>
+<tr><td>GuidanceLineMarkingLine</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>GuidanceLineMarkingPolygon</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>LandAndHoldShortOperationsMarking</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>LightElement</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>Obstacle</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>ObstaclePartLineString</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>ObstaclePartLineStringCollection</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>ObstaclePartPoint</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>ObstaclePartPointCollection</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>ObstaclePartPolygon</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>ObstaclePartPolygonCollection</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>Organisation</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>Runway</td><td>Mapped</td></tr>
+<tr><td>RunwayBlastPad</td><td>Mapped</td></tr>
+<tr><td>RunwayCentrelinePoint</td><td>Mapped</td></tr>
+<tr><td>RunwayDirection</td><td>Mapped</td></tr>
+<tr><td>RunwayDirectionLightSystem</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>RunwayElement</td><td>Mapped</td></tr>
+<tr><td>RunwayMarking</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>RunwayProtectArea</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>RunwayProtectAreaLightSystem</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>SpecialActivityAirspace</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>StandMarking</td><td>No direct 1:1 feature/type</td></tr>
+<tr><td>VisualGlideSlopeIndicator</td><td>No direct 1:1 feature/type</td></tr>
+</tbody></table><p class='muted'>This is a naming/type-presence indicator, not proof of complete element-by-element mapping. Complex, inherited or schedule properties require manual XSD and time-slice review.</p></div></section>
+<section class="panel"><h2>Migration notes from 0.2 to 0.3</h2><div class="panel-body"><table><thead><tr><th>Feature area</th><th>Migration work and open decision</th></tr></thead><tbody>
+<tr><td>ATSAirspace</td><td><ul class="migration-list"><li>The PANS-AIM Data Catalogue lists transition altitude, but AIXM 5.1.1 associates this value with AirportHeliport.</li><li>The transition altitude remains maintained in AGFS.</li><li>ATM service information is published across the ENR 2.1 tables, and each airspace may provide only some listed services.</li><li>AGFS follows the AIXM 1:n link to ATMService rather than duplicating service data in ATSAirspace.</li></ul></td></tr>
+<tr><td>ATSUnit / ATMService</td><td><ul class="migration-list"><li>ATSUnit was removed from AGFS 0.3.</li><li>It was replaced by ATMService.</li><li>The 0.3 ATSAirspace schema now exposes a service collection instead of the former ATSUnit relationship.</li></ul></td></tr>
+<tr><td>SpecialActivityAirspace</td><td><ul class="migration-list"><li>AIXM 5.1.1 defines 1:n relationships from airspace activation to AirspaceActivation records.</li><li>AGFS 0.3 currently models only one activation occurrence.</li><li>Decision: confirm whether the 1:1 implementation is sufficient or whether AGFS needs a collection.</li></ul></td></tr>
+<tr><td>AircraftStand</td><td><ul class="migration-list"><li>The source for feasibleAircraft_icaoIdentifier is unresolved and must be identified or derived.</li><li>Stand-marking modelling requires review.</li><li>The 0.3 schema uses apronElementLocation instead of the former apronLocation relationship.</li><li>See <a href="https://swim-eurocontrol.atlassian.net/wiki/spaces/ACGAMD/pages/212829118/Approaches+for+digitizing+the+parking+stand+position+area">https://swim-eurocontrol.atlassian.net/wiki/spaces/ACGAMD/pages/212829118/Approaches+for+digitizing+the+parking+stand+position+area</a></li></ul></td></tr>
+<tr><td>AircraftStand parking area</td><td><ul class="migration-list"><li>Parking stand area modelling was added as support for the parking-stand extent.</li><li>AIXM places characteristics such as fuel availability on ApronElement.</li><li>Keep AircraftStandExtent for stand geometry.</li><li>Link aircraft stands to ApronElement according to their actual characteristics.</li><li>When several stands share homogeneous characteristics, one ApronElement may serve several AircraftStand records.</li><li>The implementation should follow the Eurocontrol parking stand digitisation guidance.</li></ul></td></tr>
+<tr><td>StandMarking</td><td><ul class="migration-list"><li>A dedicated StandMarking schema was added to 0.3.</li><li>This schema was not present as a standalone feature in 0.2.</li><li>Stand-marking details and the relationship to aircraft stands still require final review.</li></ul></td></tr>
+<tr><td>ApronElement</td><td><ul class="migration-list"><li>Several ApronElement property names were updated to derive from surfaceProperties.</li><li>SIWL-related properties were not added.</li><li>Confirm whether weight is mapped to the weightSIWL value in the source data.</li></ul></td></tr>
+<tr><td>ApronElement surface properties</td><td><ul class="migration-list"><li>No classPCR source has been identified in AIXM 5.1.1.</li><li>Confirm the PCR, LCN and SIWL mappings.</li><li>Determine whether classPCR and weight/SIWL are separate concepts or require a direct transformation.</li></ul></td></tr>
+<tr><td>ApproachLightingSystem</td><td><ul class="migration-list"><li>Links to RunwayDirection were added.</li><li>An unnormalised AerodromeHeliport designator was added.</li><li>The associated runway-direction designator is used as a searchable or redundant link, depending on encoder output.</li></ul></td></tr>
+<tr><td>LightElement</td><td><ul class="migration-list"><li>In AIXM 5.1.1, LightElement is an object.</li><li>AGFS inherits parent lighting-system temporality attributes instead of repeating all schedule information on each light element.</li><li>The 0.3 schema adds lightSystemID_type.</li></ul></td></tr>
+<tr><td>GuidanceLine</td><td><ul class="migration-list"><li>The 0.3 model retains the available guidance-line properties.</li><li>The AIXM 5.1.1 source for maximumWingspan is unresolved.</li><li>A data source or derived mapping is needed before the property can be added or confirmed.</li></ul></td></tr>
+<tr><td>Obstacle</td><td><ul class="migration-list"><li>The identifier and identifier-type properties are maintained.</li><li>hostedOrganisations is interpreted as the Operator/Owner concept from the PANS-AIM Data Catalogue.</li><li>AIXM models obstacle organisation relationships through Unit and multiple association types.</li><li>AGFS 0.3 limits hosted organisations to one occurrence.</li><li>Decision: determine whether one occurrence satisfies the operational requirement or whether a richer structure is required. (<a href="https://swim-eurocontrol.atlassian.net/wiki/spaces/ACGOBS/pages/211878338/Obstacle+operator+owner">https://swim-eurocontrol.atlassian.net/wiki/spaces/ACGOBS/pages/211878338/Obstacle+operator+owner)</a></li></ul></td></tr>
+<tr><td>ObstaclePartPoint</td><td><ul class="migration-list"><li>Obstacle lighting was removed and isLit was added as a direct property.</li><li>Height and elevation modelling and encoding remain unresolved.</li><li>Distinguish absolute elevation, height above ground or reference level, and AIXM vertical-estimation attributes.<a href="https://swim-eurocontrol.atlassian.net/wiki/spaces/ACGOBS/pages/211878328/Vertical+Extent+Elevation+and+Height">https://swim-eurocontrol.atlassian.net/wiki/spaces/ACGOBS/pages/211878328/Vertical+Extent+Elevation+and+Height</a></li></ul></td></tr>
+<tr><td>RunwayCentrelinePoint</td><td><ul class="migration-list"><li>declaredDistances is an array in the JSON schema but becomes a string in the GeoPackage representation.</li><li>Confirm the serialisation rules and whether the array should be normalised into related records.</li><li>PANS-AIM links the point to Runway, whereas AIXM links it to RunwayDirection.</li><li>AGFS 0.3 currently maintains the link to Runway.</li></ul></td></tr>
+<tr><td>RunwayDirection</td><td><ul class="migration-list"><li>Declared distances were removed because AIXM associates them with RunwayCentrelinePoint.</li><li>For a RunwayDirection, declared distances are obtained from the threshold point on the runway.</li><li>Availability and threshold-to-threshold gradient slope were removed.</li><li>The old truebearing object was replaced by a number.</li><li>Threshold, runway end and departure end of runway properties were added.</li></ul></td></tr>
+
+<tr><td>RunwayDirectionLightSystem</td><td><ul class="migration-list"><li>The feature combines runway-direction and runway-light concepts.</li><li>The name may be misleading.</li><li>Decision: rename, split or document the feature as a combined object.</li><li>Confirm the meaning of associatedRunwayDirection for runway-wide light systems.</li><li>Confirm whether system-level colour duplicates or differs from LightElement colour.</li><li>Reconcile the category and position concepts in AIXM and AGFS.</li><li>The PANS-AIM wing-bar colour attribute for runway threshold lights is missing from AGFS.</li><li>Map or add a new property for threshold wing-bar colour.</li></ul></td></tr>
+
+<tr><td>RunwayMarking</td><td><ul class="migration-list"><li>RunwayMarking has no direct Runway link and uses a designator instead.</li><li>RunwayElement exposes the reverse relationship.</li><li>Decision: determine whether both feature types should link bidirectionally.</li><li>Document the preferred canonical relationship.</li></ul></td></tr>
+<tr><td>RunwayProtectArea</td><td><ul class="migration-list"><li>Add or confirm the longitudinal slope for the Runway End Safety Area (RESA).</li><li>Add or confirm the transverse slope for the RESA.</li></ul></td></tr>
+<tr><td>Surface properties</td><td>see description above</td></tr>
+</tbody></table></div></section>
+<section class="panel"><h2>Source inputs</h2><div class="panel-body"><ul>
+<li>AGFS 0.2: <code>C:\Users\jfenoll\OneDrive - ENAIRE\EUROCONTROL - IMT+AIMG+EADSSG+eEAD+iNM\GeospatialFeatures\schemas\0.2</code></li>
+<li>AGFS 0.3: <code>C:\Users\jfenoll\OneDrive - ENAIRE\EUROCONTROL - IMT+AIMG+EADSSG+eEAD+iNM\GeospatialFeatures\working_folder\importador\AGFS_schemas</code></li>
+<li>AIXM 5.1.1: <code>C:\Users\jfenoll\OneDrive - ENAIRE\EUROCONTROL - IMT+AIMG+EADSSG+eEAD+iNM\GeospatialFeatures\working_folder\importador\aixm511_schema\aixm-5.1.1</code></li>
+<li>Migration notes: <code>C:\Users\jfenoll\OneDrive - ENAIRE\EUROCONTROL - IMT+AIMG+EADSSG+eEAD+iNM\GeospatialFeatures\working_folder\importador\misNotas.txt</code></li>
+</ul></div></section>
+</main></body></html>
