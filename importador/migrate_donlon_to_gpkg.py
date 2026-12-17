@@ -1,4 +1,29 @@
-"""Import matching AIXM 5.x features from an XML dataset into a generated GeoPackage."""
+# SPDX-License-Identifier: MIT
+#
+# Copyright (c) 2026 GeospatialFeatures contributors
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+#
+# Importer version: 0.3.2
+# Last updated: 2026-12-17
+
+"""Import matching AIXM 5.x features from an XML dataset into a generated GeoPackage following teh AGFS schema (https://swim-eurocontrol.atlassian.net/wiki/spaces/ASW/pages/327548976/Aeronautical+Geospatial+Feature+Service)."""
 from __future__ import annotations
 
 import argparse
@@ -23,8 +48,16 @@ from shapely.geometry import (
     Polygon,
 )
 
-QGIS_AIXM_ROOT = Path(__file__).resolve().parent.parent / "qgis-aixm-loader-main"
-if QGIS_AIXM_ROOT.is_dir():
+SCRIPT_DIR = Path(__file__).resolve().parent
+QGIS_AIXM_CANDIDATES = (
+    SCRIPT_DIR / "qgis-aixm-loader-main",
+    SCRIPT_DIR.parent / "qgis-aixm-loader-main",
+)
+QGIS_AIXM_ROOT = next(
+    (path for path in QGIS_AIXM_CANDIDATES if (path / "aixm_loader").is_dir()),
+    None,
+)
+if QGIS_AIXM_ROOT is not None:
     sys.path.insert(0, str(QGIS_AIXM_ROOT))
 
 try:
@@ -33,15 +66,19 @@ try:
     from aixm_loader.core.model import AixmObject, Ref, as_list
 except ImportError as exc:
     raise ImportError(
-        "The AIXM geometry parser is missing. Expected qgis-aixm-loader-main "
-        "beside the importador directory."
+        "The AIXM geometry parser is missing. Checked "
+        "importador/qgis-aixm-loader-main and the repository-level "
+        "qgis-aixm-loader-main directory."
     ) from exc
 
 
 ROOT = Path(__file__).parent
 DEFAULT_XML = ROOT / "Donlon.xml"
-DEFAULT_SCHEMAS_DIR = ROOT / "AGFS_schemas"
+DEFAULT_SCHEMAS_DIR = ROOT / "AGFS_schemas_workinprogress"
 DEFAULT_OUTPUT_GPKG = ROOT / "AGFS.gpkg"
+DEFAULT_AGFS_VERSION = "0.3"
+IMPORTER_VERSION = "0.3.2"
+IMPORTER_LAST_UPDATED = "2026-12-17"
 # Overridden per input file by detect_aixm_namespaces().
 AIXM = "http://www.aixm.aero/schema/5.1.1"
 GML = "http://www.opengis.net/gml/3.2"
@@ -867,10 +904,11 @@ def feature_field_mapping(
 class MigrationReport:
     """Collects import statistics, attribute lineage and per-feature details."""
 
-    def __init__(self, xml: Path, output: Path, schemas: Path) -> None:
+    def __init__(self, xml: Path, output: Path, schemas: Path, agfs_version: str) -> None:
         self.xml = xml
         self.output = output
         self.schemas = schemas
+        self.agfs_version = agfs_version
         self.generated = datetime.now().astimezone().isoformat(timespec="seconds")
         self.imported: dict[str, int] = {}
         self.aixm_counts: dict[str, int] = {}
@@ -1047,6 +1085,9 @@ class MigrationReport:
         return {
             "meta": {
                 "generated": self.generated,
+                "agfsVersion": self.agfs_version,
+                "importerVersion": IMPORTER_VERSION,
+                "importerLastUpdated": IMPORTER_LAST_UPDATED,
                 "xml": str(self.xml),
                 "schemas": str(self.schemas),
                 "gpkg": str(self.output),
@@ -1198,6 +1239,9 @@ HTML_REPORT_TEMPLATE = r"""<!doctype html>
     <h1>AIXM &rarr; AGFS migration dashboard</h1>
     <div class="sub">Feature import counts, bidirectional type/attribute mapping and per-feature drill-down.</div>
     <div class="meta">
+      <div>AGFS version: <code id="meta-agfs-version"></code></div>
+      <div>Importer version: <code id="meta-importer-version"></code></div>
+      <div>Importer last updated: <code id="meta-importer-last-updated"></code></div>
       <div>Source: <code id="meta-xml"></code></div>
       <div>AGFS schemas: <code id="meta-schemas"></code></div>
       <div>GeoPackage: <code id="meta-gpkg"></code></div>
@@ -1277,6 +1321,9 @@ const number = (value) => Number(value || 0).toLocaleString();
 const empty = (rows, label) => rows.length
   ? "" : '<p class="muted">' + escapeHtml(label) + "</p>";
 
+$("#meta-agfs-version").textContent = data.meta.agfsVersion || "";
+$("#meta-importer-version").textContent = data.meta.importerVersion || "";
+$("#meta-importer-last-updated").textContent = data.meta.importerLastUpdated || "";
 $("#meta-xml").textContent = data.meta.xml;
 $("#meta-schemas").textContent = data.meta.schemas || "";
 $("#meta-gpkg").textContent = data.meta.gpkg;
@@ -7108,6 +7155,11 @@ def main() -> None:
         help="Folder with AGFS JSON schemas used to create the GeoPackage.",
     )
     parser.add_argument(
+        "--agfs-version",
+        default=DEFAULT_AGFS_VERSION,
+        help="AGFS schema version used for the import.",
+    )
+    parser.add_argument(
         "--gpkg",
         type=Path,
         default=DEFAULT_OUTPUT_GPKG,
@@ -7149,7 +7201,7 @@ def main() -> None:
     AIXM, MESSAGE = detect_aixm_namespaces(tree)
     print(f"Detected AIXM namespace: {AIXM}", flush=True)
     geometry_index = AixmGeometryIndex([args.xml, *reference_paths])
-    report = MigrationReport(args.xml.resolve(), output, schemas)
+    report = MigrationReport(args.xml.resolve(), output, schemas, args.agfs_version)
     table_columns_by_name: dict[str, set[str]] = {}
     with sqlite3.connect(output) as connection:
         available = {row[0] for row in connection.execute("SELECT table_name FROM gpkg_contents")}
